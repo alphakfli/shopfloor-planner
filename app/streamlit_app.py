@@ -968,6 +968,15 @@ with tabs[7]:
         mime="text/csv",
         **_BT_KW,
     )
+    _guide_pdf = Path(__file__).resolve().parents[1] / "docs" / "ShopFloor_Planner_Step_by_Step_Guide.pdf"
+    if _guide_pdf.is_file():
+        st.download_button(
+            "📘 Step-by-Step Production Planning Guide — Concepts, Calculations & Scenarios (.pdf)",
+            _guide_pdf.read_bytes(),
+            "ShopFloor_Planner_Step_by_Step_Guide.pdf",
+            mime="application/pdf",
+            **_BT_KW,
+        )
 
     st.subheader("Data Health & Table Summary")
     if issues:

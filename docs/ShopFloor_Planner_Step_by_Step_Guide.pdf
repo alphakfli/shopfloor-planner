@@ -1,0 +1,1282 @@
+%PDF-1.4
+%“Œ‹ž ReportLab Generated PDF document (opensource)
+1 0 obj
+<<
+/F1 2 0 R /F2 3 0 R /F3 4 0 R /F4 5 0 R /F5 7 0 R
+>>
+endobj
+2 0 obj
+<<
+/BaseFont /Helvetica /Encoding /WinAnsiEncoding /Name /F1 /Subtype /Type1 /Type /Font
+>>
+endobj
+3 0 obj
+<<
+/BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding /Name /F2 /Subtype /Type1 /Type /Font
+>>
+endobj
+4 0 obj
+<<
+/BaseFont /Symbol /Name /F3 /Subtype /Type1 /Type /Font
+>>
+endobj
+5 0 obj
+<<
+/BaseFont /Courier-Bold /Encoding /WinAnsiEncoding /Name /F4 /Subtype /Type1 /Type /Font
+>>
+endobj
+6 0 obj
+<<
+/Contents 16 0 R /MediaBox [ 0 0 612 792 ] /Parent 15 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 /Trans <<
+
+>> 
+  /Type /Page
+>>
+endobj
+7 0 obj
+<<
+/BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding /Name /F5 /Subtype /Type1 /Type /Font
+>>
+endobj
+8 0 obj
+<<
+/Contents 17 0 R /MediaBox [ 0 0 612 792 ] /Parent 15 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 /Trans <<
+
+>> 
+  /Type /Page
+>>
+endobj
+9 0 obj
+<<
+/Contents 18 0 R /MediaBox [ 0 0 612 792 ] /Parent 15 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 /Trans <<
+
+>> 
+  /Type /Page
+>>
+endobj
+10 0 obj
+<<
+/Contents 19 0 R /MediaBox [ 0 0 612 792 ] /Parent 15 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 /Trans <<
+
+>> 
+  /Type /Page
+>>
+endobj
+11 0 obj
+<<
+/Contents 20 0 R /MediaBox [ 0 0 612 792 ] /Parent 15 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 /Trans <<
+
+>> 
+  /Type /Page
+>>
+endobj
+12 0 obj
+<<
+/Contents 21 0 R /MediaBox [ 0 0 612 792 ] /Parent 15 0 R /Resources <<
+/Font 1 0 R /ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>> /Rotate 0 /Trans <<
+
+>> 
+  /Type /Page
+>>
+endobj
+13 0 obj
+<<
+/PageMode /UseNone /Pages 15 0 R /Type /Catalog
+>>
+endobj
+14 0 obj
+<<
+/Author (ShopFloor Planner) /CreationDate (D:20261126175747-05'00') /Creator (\(unspecified\)) /Keywords () /ModDate (D:20261126175747-05'00') /Producer (ReportLab PDF Library - \(opensource\)) 
+  /Subject (\(unspecified\)) /Title (ShopFloor Planner - Step-by-Step Production Planning Guide) /Trapped /False
+>>
+endobj
+15 0 obj
+<<
+/Count 6 /Kids [ 6 0 R 8 0 R 9 0 R 10 0 R 11 0 R 12 0 R ] /Type /Pages
+>>
+endobj
+16 0 obj
+<<
+/Length 7360
+>>
+stream
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+q
+BT /F1 8 Tf 9.6 TL ET
+.321569 .376471 .427451 rg
+BT 1 0 0 1 50.4 30.24 Tm (ShopFloor Planner \227 Make-to-Order Production Planning Guide \(MIT Open Source\)) Tj T* ET
+BT 1 0 0 1 536.248 30.24 Tm (Page 1) Tj T* ET
+Q
+q
+1 0 0 1 50.4 641.4 cm
+q
+.105882 .231373 .352941 rg
+n 0 105 511.2 -105 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 14 45 cm
+q
+1 1 1 rg
+BT 1 0 0 1 0 28 Tm /F2 20 Tf 24 TL (ShopFloor Planner \227 Step-by-Step Production) Tj T* (Planning Guide) Tj T* ET
+Q
+Q
+q
+1 0 0 1 14 12 cm
+q
+BT 1 0 0 1 0 17 Tm -0.052308 Tw 13.5 TL /F1 10 Tf .85098 .886275 .92549 rg (Concepts, Key Calculations & Hands-On Make-to-Order Scenarios | Sample Plant: Northstar Custom Signs &) Tj T* 0 Tw (Graphics \(Snapshot: Mon 23 Nov 2026\)) Tj T* ET
+Q
+Q
+q
+Q
+Q
+Q
+q
+1 0 0 1 56.4 633.4 cm
+Q
+q
+1 0 0 1 56.4 588.4 cm
+q
+BT 1 0 0 1 0 29.8 Tm 13 TL /F1 9.2 Tf .078431 .12549 .14902 rg (This manual walks through ) Tj /F2 9.2 Tf (ShopFloor Planner) Tj /F1 9.2 Tf ( as a complete daily and weekly closed-loop planning workflow for) Tj T* /F2 9.2 Tf (Production Managers) Tj /F1 9.2 Tf (, ) Tj /F2 9.2 Tf (Production Supervisors) Tj /F1 9.2 Tf (, and ) Tj /F2 9.2 Tf (Senior Production Schedulers) Tj /F1 9.2 Tf (. All scenario numbers match the) Tj T* (built-in fictional company, ) Tj /F2 9.2 Tf (Northstar Custom Signs & Graphics) Tj /F1 9.2 Tf (.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 559.4 cm
+q
+BT 1 0 0 1 0 3.5 Tm 17 TL /F2 13.5 Tf .105882 .231373 .352941 rg (Step 0: Launch & Baseline Control Tower Triage) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 554.8 cm
+q
+.6 w
+1 J
+.796078 .835294 .882353 RG
+n 0 0 m 499.2 0 l S
+Q
+Q
+q
+1 0 0 1 56.4 522.8 cm
+q
+BT 1 0 0 1 0 16.8 Tm 13 TL /F2 9.2 Tf .078431 .12549 .14902 rg (Where in the App:) Tj /F1 9.2 Tf ( Double-click ) Tj /F2 9.2 Tf (run_planner.bat) Tj /F1 9.2 Tf ( ) Tj /F3 9.2 Tf 13 TL (\256) Tj /F1 9.2 Tf 13 TL ( Sidebar ) Tj /F2 9.2 Tf (1. Data Source = Sample company) Tj /F1 9.2 Tf ( ) Tj /F3 9.2 Tf 13 TL (\256) Tj /F1 9.2 Tf 13 TL ( click ) Tj /F2 9.2 Tf (Base) Tj /F1 9.2 Tf ( under ) Tj /F2 9.2 Tf (2.) Tj T* (Levelling & Balancing) Tj /F1 9.2 Tf ( ) Tj /F3 9.2 Tf 13 TL (\256) Tj /F1 9.2 Tf 13 TL ( inspect ) Tj /F2 9.2 Tf (Top 6 KPI Strip) Tj /F1 9.2 Tf ( & ) Tj /F2 9.2 Tf (Overview) Tj /F1 9.2 Tf ( tab.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 505.8 cm
+q
+.168627 .423529 .690196 rg
+BT 1 0 0 1 0 2.5 Tm /F2 9.5 Tf 12 TL (Operational Concept) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 447.8 cm
+q
+BT 1 0 0 1 0 42.8 Tm 13 TL /F1 9.2 Tf .078431 .12549 .14902 rg (Before altering job sequences or authorizing overtime, establish a frozen baseline snapshot. In make-to-order \(MTO\)) Tj T* (plants, late orders carry two separate risks: ) Tj /F2 9.2 Tf (Revenue at Risk) Tj /F1 9.2 Tf ( \(delayed shipment/billing\) and ) Tj /F2 9.2 Tf (Liquidated-Damage) Tj T* (Penalties) Tj /F1 9.2 Tf ( \(crane re-booking, store-opening delay clauses, municipal transit fines\). Separating material-gated delays from) Tj T* (shop-capacity queues prevents paying overtime on jobs awaiting parts.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 430.8 cm
+q
+BT 1 0 0 1 0 2.5 Tm 12 TL /F2 9.5 Tf .168627 .423529 .690196 rg (Key Formulas & Calculations) Tj T* ET
+Q
+Q
+q
+1 0 0 1 50.4 381.4 cm
+q
+.945098 .960784 .976471 rg
+n 0 47.4 511.2 -47.4 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 10 6 cm
+q
+BT 1 0 0 1 0 27.1 Tm 11.8 TL /F4 8.3 Tf .105882 .231373 .352941 rg (On-Time Delivery \(OTD %\) = \(Active Orders with Scheduled_Finish <) Tj (= Due_Date\) / Active_Orders * 100) Tj  T* (Order Lateness \(days\) = max\(0, Scheduled_Finish - Due_Date\)) Tj  T* (Penalty Exposure \($\) = SUM[ max\(0, Scheduled_Finish_o - Due_Date_o\) * Penalty_per_Day_o ]) Tj T* ET
+Q
+Q
+q
+1 J
+1 j
+.168627 .423529 .690196 RG
+3 w
+n 0 0 m 0 47.4 l S
+.580392 .639216 .721569 RG
+.4 w
+n 0 47.4 m 511.2 47.4 l S
+n 0 0 m 511.2 0 l S
+n 0 0 m 0 47.4 l S
+n 511.2 0 m 511.2 47.4 l S
+Q
+Q
+Q
+q
+1 0 0 1 56.4 376.4 cm
+Q
+q
+1 0 0 1 50.4 267.9 cm
+q
+.941176 .992157 .956863 rg
+n 0 108.5 511.2 -108.5 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 10 90 cm
+q
+.117647 .517647 .286275 rg
+BT 1 0 0 1 0 3.2 Tm /F2 9.3 Tf 12.5 TL (Scenario 0A \227 Baseline Health Check) Tj T* ET
+Q
+Q
+q
+1 0 0 1 10 74.5 cm
+q
+BT 1 0 0 1 0 3.6 Tm 12.5 TL /F1 8.9 Tf .078431 .12549 .14902 rg (\177 Click ) Tj /F2 8.9 Tf (Base) Tj /F1 8.9 Tf ( in the sidebar and read the six headline KPIs on ) Tj /F2 8.9 Tf (Overview) Tj /F1 8.9 Tf (.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 10 34 cm
+q
+BT 1 0 0 1 0 28.6 Tm 12.5 TL /F1 8.9 Tf .078431 .12549 .14902 rg (\177 ) Tj /F2 8.9 Tf (Baseline metrics:) Tj /F1 8.9 Tf ( OTD = ) Tj /F2 8.9 Tf (50.0%) Tj /F1 8.9 Tf ( \(8 of 16 active jobs on time; 8 late totaling ) Tj /F2 8.9 Tf (52 late order-days) Tj /F1 8.9 Tf (\), Penalty exposure =) Tj T* /F2 8.9 Tf ($31,650) Tj /F1 8.9 Tf ( across $277,400 of late revenue, Peak bottleneck load = ) Tj /F2 8.9 Tf (100%) Tj /F1 8.9 Tf ( at ) Tj /F2 8.9 Tf (WC-03 Metal Forming & Welding) Tj /F1 8.9 Tf (, and ) Tj /F2 8.9 Tf (10) Tj T* (Critical alerts) Tj /F1 8.9 Tf (.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 10 6 cm
+q
+BT 1 0 0 1 0 16.1 Tm 12.5 TL /F1 8.9 Tf .078431 .12549 .14902 rg (\177 The blue ) Tj /F2 8.9 Tf (Trade-Off Advisor) Tj /F1 8.9 Tf ( banner immediately highlights that $0 Lean levers can recover ) Tj /F2 8.9 Tf ($18,450) Tj /F1 8.9 Tf ( in penalties and lift) Tj T* (OTD to ) Tj /F2 8.9 Tf (68.8%) Tj /F1 8.9 Tf ( before spending any budget.) Tj T* ET
+Q
+Q
+q
+1 J
+1 j
+.117647 .517647 .286275 RG
+3.5 w
+n 0 0 m 0 108.5 l S
+Q
+Q
+Q
+q
+1 0 0 1 56.4 263.9 cm
+Q
+q
+1 0 0 1 56.4 234.9 cm
+q
+.105882 .231373 .352941 rg
+BT 1 0 0 1 0 3.5 Tm /F2 13.5 Tf 17 TL (Step 1: Daily Tier 1 / Tier 2 Shop-Floor Execution \(SQDCC\)) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 230.3 cm
+q
+.6 w
+1 J
+.796078 .835294 .882353 RG
+n 0 0 m 499.2 0 l S
+Q
+Q
+q
+1 0 0 1 56.4 211.3 cm
+q
+BT 1 0 0 1 0 3.8 Tm 13 TL /F2 9.2 Tf .078431 .12549 .14902 rg (Where in the App:) Tj /F1 9.2 Tf ( Open the ) Tj /F2 9.2 Tf (Daily Shop Floor \(SQDCC\)) Tj /F1 9.2 Tf ( tab.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 194.3 cm
+q
+.168627 .423529 .690196 rg
+BT 1 0 0 1 0 2.5 Tm /F2 9.5 Tf 12 TL (Operational Concept) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 149.3 cm
+q
+BT 1 0 0 1 0 29.8 Tm 13 TL /F1 9.2 Tf .078431 .12549 .14902 rg (Morning Tier 1 \(cell\) and Tier 2 \(plant\) huddles track ) Tj /F2 9.2 Tf (SQDCC) Tj /F1 9.2 Tf ( \(Safety, Quality, Delivery, Cost, Cash\). Measuring ) Tj /F2 9.2 Tf (Intra-Shift) Tj T* (Schedule Attainment) Tj /F1 9.2 Tf ( mid-shift \(at 12:00, 75% through the 06:00-14:00 day shift\) lets the Production Supervisor intervene) Tj T* (immediately rather than discovering a missed handoff the next day.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 132.3 cm
+q
+BT 1 0 0 1 0 2.5 Tm 12 TL /F2 9.5 Tf .168627 .423529 .690196 rg (Key Formulas & Calculations) Tj T* ET
+Q
+Q
+q
+1 0 0 1 50.4 82.9 cm
+q
+.945098 .960784 .976471 rg
+n 0 47.4 511.2 -47.4 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 10 6 cm
+q
+BT 1 0 0 1 0 27.1 Tm 11.8 TL /F4 8.3 Tf .105882 .231373 .352941 rg (Intra-Shift Attainment % = \(Earned_Std_Hours / Planned_Std_Hours_to_Now\) * 100) Tj  T* (Direct Labour Productivity % = \(Earned_Std_Hours / Actual_Clocked_Hours\) * 100) Tj  T* (First-Pass Yield \(FPY %\) = \(Units_Passed_First_Time / Units_Inspected\) * 100) Tj T* ET
+Q
+Q
+q
+1 J
+1 j
+.168627 .423529 .690196 RG
+3 w
+n 0 0 m 0 47.4 l S
+.580392 .639216 .721569 RG
+.4 w
+n 0 47.4 m 511.2 47.4 l S
+n 0 0 m 511.2 0 l S
+n 0 0 m 0 47.4 l S
+n 511.2 0 m 511.2 47.4 l S
+Q
+Q
+Q
+q
+1 0 0 1 56.4 77.9 cm
+Q
+ 
+endstream
+endobj
+17 0 obj
+<<
+/Length 8335
+>>
+stream
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+q
+BT /F1 8 Tf 9.6 TL ET
+.321569 .376471 .427451 rg
+BT 1 0 0 1 50.4 30.24 Tm (ShopFloor Planner \227 Make-to-Order Production Planning Guide \(MIT Open Source\)) Tj T* ET
+BT 1 0 0 1 536.248 30.24 Tm (Page 2) Tj T* ET
+Q
+q
+1 0 0 1 50.4 622.4 cm
+q
+.941176 .992157 .956863 rg
+n 0 124 511.2 -124 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 10 105.5 cm
+q
+BT 1 0 0 1 0 3.2 Tm 12.5 TL /F2 9.3 Tf .117647 .517647 .286275 rg (Scenario 1A \227 Mid-Shift Welding Drag & Safety Tag-Out) Tj T* ET
+Q
+Q
+q
+1 0 0 1 10 77.5 cm
+q
+BT 1 0 0 1 0 16.1 Tm 12.5 TL /F1 8.9 Tf .078431 .12549 .14902 rg (\177 ) Tj /F2 8.9 Tf (Safety \(Amber\):) Tj /F1 8.9 Tf ( 142 days recordable-free, but ) Tj /F2 8.9 Tf (1 open hazard today) Tj /F1 8.9 Tf ( \(SF-04 at WC-04 Powder Booth: worn overhead) Tj T* (conveyor hook latch under heavy pylon cabinet load\).) Tj T* ET
+Q
+Q
+q
+1 0 0 1 10 49.5 cm
+q
+BT 1 0 0 1 0 16.1 Tm 12.5 TL /F1 8.9 Tf .078431 .12549 .14902 rg (\177 ) Tj /F2 8.9 Tf (Delivery \(Amber \227 94.8% vs 95.0% target\):) Tj /F1 8.9 Tf ( ) Tj /F2 8.9 Tf (WC-03 Metal Forming & Welding) Tj /F1 8.9 Tf ( is at ) Tj /F2 8.9 Tf (82.4% attainment) Tj /F1 8.9 Tf ( \(7.5h earned vs) Tj T* (9.1h planned\) and ) Tj /F2 8.9 Tf (62.5% productivity) Tj /F1 8.9 Tf ( due to 35m argon manifold downtime plus running 1 welder short \(2/3\).) Tj T* ET
+Q
+Q
+q
+1 0 0 1 10 34 cm
+q
+BT 1 0 0 1 0 3.6 Tm 12.5 TL /F1 8.9 Tf .078431 .12549 .14902 rg (\177 ) Tj /F2 8.9 Tf (Quality \(Amber \227 96.2% vs 97.0% target\):) Tj /F1 8.9 Tf ( 4 open CAPAs \(Espresso vinyl dE drift at WC-05; weld undercut at WC-03\).) Tj T* ET
+Q
+Q
+q
+1 0 0 1 10 6 cm
+q
+BT 1 0 0 1 0 16.1 Tm 12.5 TL /F1 8.9 Tf .078431 .12549 .14902 rg (\177 ) Tj /F2 8.9 Tf (Action:) Tj /F1 8.9 Tf ( Update countermeasure ) Tj /F2 8.9 Tf (CM-04) Tj /F1 8.9 Tf ( inline \(replace 24 hooks before Afternoon shift\) and export ) Tj /F2 8.9 Tf (Tier 2 SQDCC Daily) Tj T* (Board \(.pdf\)) Tj /F1 8.9 Tf ( from ) Tj /F2 8.9 Tf (Data & Exports) Tj /F1 8.9 Tf (.) Tj T* ET
+Q
+Q
+q
+1 J
+1 j
+.117647 .517647 .286275 RG
+3.5 w
+n 0 0 m 0 124 l S
+Q
+Q
+Q
+q
+1 0 0 1 56.4 618.4 cm
+Q
+q
+1 0 0 1 56.4 589.4 cm
+q
+BT 1 0 0 1 0 3.5 Tm 17 TL /F2 13.5 Tf .105882 .231373 .352941 rg (Step 2: Job Release Gate & Multi-Level BOM / MRP Verification) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 584.8 cm
+q
+.6 w
+1 J
+.796078 .835294 .882353 RG
+n 0 0 m 499.2 0 l S
+Q
+Q
+q
+1 0 0 1 56.4 565.8 cm
+q
+BT 1 0 0 1 0 3.8 Tm 13 TL /F2 9.2 Tf .078431 .12549 .14902 rg (Where in the App:) Tj /F1 9.2 Tf ( Open ) Tj /F2 9.2 Tf (BOM, MRP & Long-Lead) Tj /F1 9.2 Tf ( and check the ) Tj /F2 9.2 Tf (Gate) Tj /F1 9.2 Tf ( column on ) Tj /F2 9.2 Tf (Master Schedule & Gantt) Tj /F1 9.2 Tf (.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 548.8 cm
+q
+.168627 .423529 .690196 rg
+BT 1 0 0 1 0 2.5 Tm /F2 9.5 Tf 12 TL (Operational Concept) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 490.8 cm
+q
+BT 1 0 0 1 0 42.8 Tm 13 TL /F1 9.2 Tf .078431 .12549 .14902 rg (Releasing incomplete jobs onto the shop floor causes WIP congestion\227aluminum gets cut and occupies racks only to stall) Tj T* (at Electrical Assembly awaiting LED drivers or unapproved customer proofs. The ) Tj /F2 9.2 Tf (Job Release Gate) Tj /F1 9.2 Tf ( enforces two) Tj T* (prerequisites: \(1\) ) Tj /F2 9.2 Tf (Design/artwork approval) Tj /F1 9.2 Tf ( and \(2\) ) Tj /F2 9.2 Tf (3-level BOM Clear-to-Build) Tj /F1 9.2 Tf (, netting Make sub-assembly stock first) Tj T* (and allocating ) Tj /F2 9.2 Tf (pegged customer POs) Tj /F1 9.2 Tf ( ahead of shared stock.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 473.8 cm
+q
+BT 1 0 0 1 0 2.5 Tm 12 TL /F2 9.5 Tf .168627 .423529 .690196 rg (Key Formulas & Calculations) Tj T* ET
+Q
+Q
+q
+1 0 0 1 50.4 412.6 cm
+q
+.945098 .960784 .976471 rg
+n 0 59.2 511.2 -59.2 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 10 6 cm
+q
+BT 1 0 0 1 0 38.9 Tm 11.8 TL /F4 8.3 Tf .105882 .231373 .352941 rg (Net_Make_Qty = max\(0, Parent_Qty - SubAssembly_OnHand\)) Tj  T* (Child_Gross_Qty = Net_Make_Qty * Qty_Per * \(1 + Scrap_Pct / 100\)) Tj  T* -0.151667 Tw (Effective_PO_Dt = \(AsOf + PastDue_Arrival_Days\) if Promised < AsOf else \(Promised + Supplier_Delay\)) Tj  T* 0 Tw (Release_Gate_Dt = max\(AsOf, max_BOM\(Component_Ready_Dt\), Design_Ready_Dt_if_Unapproved\)) Tj T* ET
+Q
+Q
+q
+1 J
+1 j
+.168627 .423529 .690196 RG
+3 w
+n 0 0 m 0 59.2 l S
+.580392 .639216 .721569 RG
+.4 w
+n 0 59.2 m 511.2 59.2 l S
+n 0 0 m 511.2 0 l S
+n 0 0 m 0 59.2 l S
+n 511.2 0 m 511.2 59.2 l S
+Q
+Q
+Q
+q
+1 0 0 1 56.4 407.6 cm
+Q
+q
+1 0 0 1 50.4 286.6 cm
+q
+.941176 .992157 .956863 rg
+n 0 121 511.2 -121 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 10 102.5 cm
+q
+.117647 .517647 .286275 rg
+BT 1 0 0 1 0 3.2 Tm /F2 9.3 Tf 12.5 TL (Scenario 2A \227 Holding Unapproved Proof \(CO-2411\) vs. Long-Lead LCD Gate \(CO-2405\)) Tj T* ET
+Q
+Q
+q
+1 0 0 1 10 62 cm
+q
+BT 1 0 0 1 0 28.6 Tm 12.5 TL /F1 8.9 Tf .078431 .12549 .14902 rg (\177 Select ) Tj /F2 8.9 Tf (CO-2405 \(Silverline Regional Rail\)) Tj /F1 8.9 Tf (: needs 4 digital totems \($18,461 rolled material\). Level 1 SUB-TOT-CHASS) Tj T* (nets 1 unit from stock and explodes 3 units to sheet metal, while ) Tj /F2 8.9 Tf (BUY-LCD-55HB) Tj /F1 8.9 Tf ( \(35d LT\) is gated by pegged ) Tj /F2 8.9 Tf (PO-8804) Tj /F1 8.9 Tf  T* (arriving ) Tj /F2 8.9 Tf (2026-12-04) Tj /F1 8.9 Tf ( \() Tj /F5 8.9 Tf (Material delay) Tj /F1 8.9 Tf (\).) Tj T* ET
+Q
+Q
+q
+1 0 0 1 10 34 cm
+q
+BT 1 0 0 1 0 16.1 Tm -0.091367 Tw 12.5 TL /F1 8.9 Tf .078431 .12549 .14902 rg (\177 Select ) Tj /F2 8.9 Tf (CO-2411 \(Redwood Financial Plaza\)) Tj /F1 8.9 Tf (: flagged ) Tj /F2 8.9 Tf (Design hold) Tj /F1 8.9 Tf ( because ) Tj /F5 8.9 Tf (design_approved = False) Tj /F1 8.9 Tf ( \(proof expected Nov) Tj T* 0 Tw (28\) plus LCD PO-8805 arriving Dec 5 \227 blocking premature laser cutting.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 10 6 cm
+q
+BT 1 0 0 1 0 16.1 Tm 12.5 TL /F1 8.9 Tf .078431 .12549 .14902 rg (\177 In ) Tj /F2 8.9 Tf (PO Exception Messages) Tj /F1 8.9 Tf (, ) Tj /F2 8.9 Tf (PO-8806) Tj /F1 8.9 Tf ( \(BUY-LED-MOD, promised Nov 20\) is flagged ) Tj /F5 8.9 Tf (Past due \227 expedite immediately) Tj /F1 8.9 Tf (,) Tj T* (while unneeded ) Tj /F2 8.9 Tf (PO-8817) Tj /F1 8.9 Tf ( \($8,325 extrusions\) is flagged ) Tj /F5 8.9 Tf (Excess / push out or cancel) Tj /F1 8.9 Tf (.) Tj T* ET
+Q
+Q
+q
+1 J
+1 j
+.117647 .517647 .286275 RG
+3.5 w
+n 0 0 m 0 121 l S
+Q
+Q
+Q
+q
+1 0 0 1 56.4 282.6 cm
+Q
+q
+1 0 0 1 56.4 253.6 cm
+q
+BT 1 0 0 1 0 3.5 Tm 17 TL /F2 13.5 Tf .105882 .231373 .352941 rg (Step 3: Finite-Capacity Scheduling & Dispatch Sequencing) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 249 cm
+q
+.6 w
+1 J
+.796078 .835294 .882353 RG
+n 0 0 m 499.2 0 l S
+Q
+Q
+q
+1 0 0 1 56.4 230 cm
+q
+BT 1 0 0 1 0 3.8 Tm 13 TL /F2 9.2 Tf .078431 .12549 .14902 rg (Where in the App:) Tj /F1 9.2 Tf ( Sidebar ) Tj /F2 9.2 Tf (2. Levelling & Balancing ) Tj /F3 9.2 Tf 13 TL (\256) Tj /F2 9.2 Tf 13 TL ( Dispatch sequence rule) Tj /F1 9.2 Tf ( & ) Tj /F2 9.2 Tf (Master Schedule & Gantt) Tj /F1 9.2 Tf (.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 213 cm
+q
+.168627 .423529 .690196 rg
+BT 1 0 0 1 0 2.5 Tm /F2 9.5 Tf 12 TL (Operational Concept) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 168 cm
+q
+BT 1 0 0 1 0 29.8 Tm 13 TL /F1 9.2 Tf .078431 .12549 .14902 rg (Finite-capacity scheduling loads each routing step \(seq 10 ) Tj /F3 9.2 Tf 13 TL (\256) Tj /F1 9.2 Tf 13 TL ( 80\) into daily machine and shift-crew buckets across 40) Tj T* (working days \(8 weeks\). When a day's hours fill up, remaining work spills to the next working day, revealing true queue) Tj T* (waits and identifying the exact bottleneck work centre per order.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 151 cm
+q
+BT 1 0 0 1 0 2.5 Tm 12 TL /F2 9.5 Tf .168627 .423529 .690196 rg (Key Formulas & Calculations) Tj T* ET
+Q
+Q
+q
+1 0 0 1 50.4 89.8 cm
+q
+.945098 .960784 .976471 rg
+n 0 59.2 511.2 -59.2 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 10 6 cm
+q
+BT 1 0 0 1 0 38.9 Tm 11.8 TL /F4 8.3 Tf .105882 .231373 .352941 rg (Daily_Reg_Cap\(w,d\) = Machines * Shifts * Hrs_Shift * \(Eff% / 100\) * min\(1, Crew / Min_Crew\) *) Tj T* (Cal\(w,d\)) Tj  T* (Step_Req_Hours = Setup_Hours * Campaign_Multiplier + \(Run_Hours_per_Unit * Order_Qty\)) Tj  T* (Critical_Ratio\(CR\) = \(\(Due_Date - Earliest_Start\) * 5/7\) / Est_Routing_Workdays) Tj T* ET
+Q
+Q
+q
+1 J
+1 j
+.168627 .423529 .690196 RG
+3 w
+n 0 0 m 0 59.2 l S
+.580392 .639216 .721569 RG
+.4 w
+n 0 59.2 m 511.2 59.2 l S
+n 0 0 m 511.2 0 l S
+n 0 0 m 0 59.2 l S
+n 511.2 0 m 511.2 59.2 l S
+Q
+Q
+Q
+q
+1 0 0 1 56.4 84.8 cm
+Q
+ 
+endstream
+endobj
+18 0 obj
+<<
+/Length 7290
+>>
+stream
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+q
+BT /F1 8 Tf 9.6 TL ET
+.321569 .376471 .427451 rg
+BT 1 0 0 1 50.4 30.24 Tm (ShopFloor Planner \227 Make-to-Order Production Planning Guide \(MIT Open Source\)) Tj T* ET
+BT 1 0 0 1 536.248 30.24 Tm (Page 3) Tj T* ET
+Q
+q
+1 0 0 1 50.4 653.4 cm
+q
+.941176 .992157 .956863 rg
+n 0 93 511.2 -93 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 10 74.5 cm
+q
+.117647 .517647 .286275 rg
+BT 1 0 0 1 0 3.2 Tm /F2 9.3 Tf 12.5 TL (Scenario 3A \227 Priority Dispatch vs. Colour Campaign Dispatch) Tj T* ET
+Q
+Q
+q
+1 0 0 1 10 46.5 cm
+q
+BT 1 0 0 1 0 16.1 Tm 12.5 TL /F1 8.9 Tf .078431 .12549 .14902 rg (\177 On ) Tj /F2 8.9 Tf (Master Schedule & Gantt) Tj /F1 8.9 Tf (, switch to ) Tj /F2 8.9 Tf (By Work Centre \(Campaign View\)) Tj /F1 8.9 Tf ( and change ) Tj /F2 8.9 Tf (Dispatch sequence rule) Tj /F1 8.9 Tf ( from) Tj T* /F5 8.9 Tf (Priority then Due Date) Tj /F1 8.9 Tf ( to ) Tj /F5 8.9 Tf (Setup / Colour Campaign) Tj /F1 8.9 Tf (.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 10 6 cm
+q
+BT 1 0 0 1 0 28.6 Tm 12.5 TL /F1 8.9 Tf .078431 .12549 .14902 rg (\177 Matching Midnight Navy, Forest Green, and Transit Slate bars cluster together at WC-04 Powder Booth & WC-05 UV Print:) Tj T* (setup hours drop \(176.3h ) Tj /F3 8.9 Tf 12.5 TL (\256) Tj /F1 8.9 Tf 12.5 TL ( 171.3h\), ) Tj /F2 8.9 Tf (OTD jumps from 50.0% to 62.5%) Tj /F1 8.9 Tf (, late days drop from 52 to 25, and penalty exposure) Tj T* (falls by ) Tj /F2 8.9 Tf ($13,650) Tj /F1 8.9 Tf ( at ) Tj /F2 8.9 Tf ($0 extra cost) Tj /F1 8.9 Tf (.) Tj T* ET
+Q
+Q
+q
+1 J
+1 j
+.117647 .517647 .286275 RG
+3.5 w
+n 0 0 m 0 93 l S
+Q
+Q
+Q
+q
+1 0 0 1 56.4 649.4 cm
+Q
+q
+1 0 0 1 56.4 620.4 cm
+q
+BT 1 0 0 1 0 3.5 Tm 17 TL /F2 13.5 Tf .105882 .231373 .352941 rg (Step 4: Heijunka Load Levelling & Campaign Batching \($0 Planning Levers\)) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 615.8 cm
+q
+.6 w
+1 J
+.796078 .835294 .882353 RG
+n 0 0 m 499.2 0 l S
+Q
+Q
+q
+1 0 0 1 56.4 583.8 cm
+q
+BT 1 0 0 1 0 16.8 Tm 13 TL /F2 9.2 Tf .078431 .12549 .14902 rg (Where in the App:) Tj /F1 9.2 Tf ( Sidebar checkboxes ) Tj /F2 9.2 Tf (Level flexible slack jobs \($0\)) Tj /F1 9.2 Tf ( + ) Tj /F2 9.2 Tf (Batch colour / setup campaigns \($0\)) Tj /F1 9.2 Tf (;) Tj T* /F2 9.2 Tf (Levelling & Trade-offs) Tj /F1 9.2 Tf ( sub-tabs 1 & 2.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 566.8 cm
+q
+.168627 .423529 .690196 rg
+BT 1 0 0 1 0 2.5 Tm /F2 9.5 Tf 12 TL (Operational Concept) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 521.8 cm
+q
+BT 1 0 0 1 0 29.8 Tm 13 TL /F2 9.2 Tf .078431 .12549 .14902 rg (Heijunka Slack Levelling) Tj /F1 9.2 Tf ( holds back non-urgent Priority 3+ jobs that have >= 7 workdays of slack so they stop clogging) Tj T* (Weeks 1-2 ahead of urgent Priority 1-2 jobs. ) Tj /F2 9.2 Tf (Campaign Batching) Tj /F1 9.2 Tf ( sequences same-colour / same-media runs) Tj T* (consecutively to cut powder-booth wash and print-media changeover hours by ) Tj /F2 9.2 Tf (65%) Tj /F1 9.2 Tf (.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 504.8 cm
+q
+BT 1 0 0 1 0 2.5 Tm 12 TL /F2 9.5 Tf .168627 .423529 .690196 rg (Key Formulas & Calculations) Tj T* ET
+Q
+Q
+q
+1 0 0 1 50.4 467.2 cm
+q
+.945098 .960784 .976471 rg
+n 0 35.6 511.2 -35.6 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 10 6 cm
+q
+BT 1 0 0 1 0 15.3 Tm -0.151667 Tw 11.8 TL /F4 8.3 Tf .105882 .231373 .352941 rg (Safe_Deferral_Workdays = min\(8, floor\(0.60 * \(Raw_Slack_Workdays - 5\)\)\) [keeps >= 5d safety buffer]) Tj  T* 0 Tw (Campaign_Setup_Saved = Unbatched_Setup * \(\(N - 1\) / N\) * 0.65) Tj T* ET
+Q
+Q
+q
+1 J
+1 j
+.168627 .423529 .690196 RG
+3 w
+n 0 0 m 0 35.6 l S
+.580392 .639216 .721569 RG
+.4 w
+n 0 35.6 m 511.2 35.6 l S
+n 0 0 m 511.2 0 l S
+n 0 0 m 0 35.6 l S
+n 511.2 0 m 511.2 35.6 l S
+Q
+Q
+Q
+q
+1 0 0 1 56.4 462.2 cm
+Q
+q
+1 0 0 1 50.4 366.2 cm
+q
+.941176 .992157 .956863 rg
+n 0 96 511.2 -96 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 10 77.5 cm
+q
+.117647 .517647 .286275 rg
+BT 1 0 0 1 0 3.2 Tm /F2 9.3 Tf 12.5 TL (Scenario 4A \227 Deferring 4 High-Slack Orders Out of Weeks 1-2) Tj T* ET
+Q
+Q
+q
+1 0 0 1 10 62 cm
+q
+BT 1 0 0 1 0 3.6 Tm 12.5 TL /F1 8.9 Tf .078431 .12549 .14902 rg (\177 Inspect ) Tj /F2 8.9 Tf (1. Load Levelling Candidates) Tj /F1 8.9 Tf (, then tick ) Tj /F2 8.9 Tf (Level flexible slack jobs \($0\)) Tj /F1 8.9 Tf (.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 10 21.5 cm
+q
+BT 1 0 0 1 0 28.6 Tm 12.5 TL /F1 8.9 Tf .078431 .12549 .14902 rg (\177 Four early-released Priority 3 orders shift cleanly into Weeks 3-4 while staying 100% On Time: ) Tj /F2 8.9 Tf (CO-2408) Tj /F1 8.9 Tf ( \(24d slack ) Tj /F3 8.9 Tf 12.5 TL (\256) Tj /F1 8.9 Tf 12.5 TL T* (+10d, 89.6h\), ) Tj /F2 8.9 Tf (CO-2412) Tj /F1 8.9 Tf ( \(20d slack ) Tj /F3 8.9 Tf 12.5 TL (\256) Tj /F1 8.9 Tf 12.5 TL ( +9d, 108.5h\), ) Tj /F2 8.9 Tf (CO-2413) Tj /F1 8.9 Tf ( \(19d slack ) Tj /F3 8.9 Tf 12.5 TL (\256) Tj /F1 8.9 Tf 12.5 TL ( +8d, 110.2h\), and ) Tj /F2 8.9 Tf (CO-2406) Tj /F1 8.9 Tf ( \(17d slack ) Tj /F3 8.9 Tf 12.5 TL (\256) Tj /F1 8.9 Tf 12.5 TL ( +7d,) Tj T* (138.4h\).) Tj T* ET
+Q
+Q
+q
+1 0 0 1 10 6 cm
+q
+BT 1 0 0 1 0 3.6 Tm 12.5 TL /F1 8.9 Tf .078431 .12549 .14902 rg (\177 Shifting ) Tj /F2 8.9 Tf (446.7 routing hours) Tj /F1 8.9 Tf ( out of peak slots cuts total late days from 52 to 41 \() Tj /F2 8.9 Tf (+$7,350) Tj /F1 8.9 Tf ( saved at $0\).) Tj T* ET
+Q
+Q
+q
+1 J
+1 j
+.117647 .517647 .286275 RG
+3.5 w
+n 0 0 m 0 96 l S
+Q
+Q
+Q
+q
+1 0 0 1 56.4 362.2 cm
+Q
+q
+1 0 0 1 56.4 333.2 cm
+q
+BT 1 0 0 1 0 3.5 Tm 17 TL /F2 13.5 Tf .105882 .231373 .352941 rg (Step 5: Workforce Line Balancing & Cross-Training \($0 Shop-Floor Lever\)) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 328.6 cm
+q
+.6 w
+1 J
+.796078 .835294 .882353 RG
+n 0 0 m 499.2 0 l S
+Q
+Q
+q
+1 0 0 1 56.4 296.6 cm
+q
+BT 1 0 0 1 0 16.8 Tm 13 TL /F2 9.2 Tf .078431 .12549 .14902 rg (Where in the App:) Tj /F1 9.2 Tf ( ) Tj /F2 9.2 Tf (Workforce & ERP Hygiene) Tj /F1 9.2 Tf ( tab + ) Tj /F2 9.2 Tf (Levelling & Trade-offs ) Tj /F3 9.2 Tf 13 TL (\256) Tj /F2 9.2 Tf 13 TL ( 3. Cross-Trained Crew Moves) Tj /F1 9.2 Tf (; click) Tj T* (sidebar ) Tj /F2 9.2 Tf ($0 Lean) Tj /F1 9.2 Tf ( button.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 279.6 cm
+q
+.168627 .423529 .690196 rg
+BT 1 0 0 1 0 2.5 Tm /F2 9.5 Tf 12 TL (Operational Concept) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 234.6 cm
+q
+BT 1 0 0 1 0 29.8 Tm 13 TL /F1 9.2 Tf .078431 .12549 .14902 rg (Machine capacity is throttled when a shift lacks certified operators. Using the ) Tj /F2 9.2 Tf (0-4 Competency Matrix) Tj /F1 9.2 Tf (, the planner \(1\)) Tj T* (immediately transfers Level 3+ cross-trained operators on the same shift to short/bottleneck cells, and \(2\) prioritizes) Tj T* (12-hour certification checks for Level 2 \(Assisted\) trainees in short cells.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 217.6 cm
+q
+BT 1 0 0 1 0 2.5 Tm 12 TL /F2 9.5 Tf .168627 .423529 .690196 rg (Key Formulas & Calculations) Tj T* ET
+Q
+Q
+q
+1 0 0 1 50.4 180 cm
+q
+.945098 .960784 .976471 rg
+n 0 35.6 511.2 -35.6 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 10 6 cm
+q
+BT 1 0 0 1 0 15.3 Tm 11.8 TL /F4 8.3 Tf .105882 .231373 .352941 rg (Line_Balance_Efficiency % = \(Mean_4Wk_WC_Utilization % / Peak_Bottleneck_4Wk_Utilization %\) * 100) Tj  T* (Shift_Transfer_Gain = 8 h/shift * 5 days * 0.88 = 35.2 effective std hrs/week) Tj T* ET
+Q
+Q
+q
+1 J
+1 j
+.168627 .423529 .690196 RG
+3 w
+n 0 0 m 0 35.6 l S
+.580392 .639216 .721569 RG
+.4 w
+n 0 35.6 m 511.2 35.6 l S
+n 0 0 m 511.2 0 l S
+n 0 0 m 0 35.6 l S
+n 511.2 0 m 511.2 35.6 l S
+Q
+Q
+Q
+q
+1 0 0 1 56.4 175 cm
+Q
+ 
+endstream
+endobj
+19 0 obj
+<<
+/Length 2278
+>>
+stream
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+q
+BT /F1 8 Tf 9.6 TL ET
+.321569 .376471 .427451 rg
+BT 1 0 0 1 50.4 30.24 Tm (ShopFloor Planner \227 Make-to-Order Production Planning Guide \(MIT Open Source\)) Tj T* ET
+BT 1 0 0 1 536.248 30.24 Tm (Page 4) Tj T* ET
+Q
+q
+1 0 0 1 50.4 625.4 cm
+q
+.941176 .992157 .956863 rg
+n 0 121 511.2 -121 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 10 102.5 cm
+q
+.117647 .517647 .286275 rg
+BT 1 0 0 1 0 3.2 Tm /F2 9.3 Tf 12.5 TL (Scenario 5A \227 Reassigning OP-05 to Afternoon Welding + Applying '$0 Lean' Preset) Tj T* ET
+Q
+Q
+q
+1 0 0 1 10 74.5 cm
+q
+BT 1 0 0 1 0 16.1 Tm 12.5 TL /F1 8.9 Tf .078431 .12549 .14902 rg (\177 Afternoon ) Tj /F2 8.9 Tf (WC-03 Welding) Tj /F1 8.9 Tf ( has 2 of 3 required welders. Transferring certified welder ) Tj /F2 8.9 Tf (OP-05 Devon Brooks) Tj /F1 8.9 Tf ( \(Afternoon) Tj T* (WC-02 CNC, Skill Level 3 in WC-03\) adds ) Tj /F2 8.9 Tf (+35.2h/week) Tj /F1 8.9 Tf ( of welding capacity at $0 overtime cost.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 10 34 cm
+q
+BT 1 0 0 1 0 28.6 Tm 12.5 TL /F1 8.9 Tf .078431 .12549 .14902 rg (\177 Click the ) Tj /F2 8.9 Tf ($0 Lean) Tj /F1 8.9 Tf ( preset button \(Slack Levelling + Campaign Batching + Crew Rebalance combined\): ) Tj /F2 8.9 Tf (OTD jumps +18.8%) Tj /F1 8.9 Tf  T* (\(50.0% ) Tj /F3 8.9 Tf 12.5 TL (\256) Tj /F1 8.9 Tf 12.5 TL ( ) Tj /F2 8.9 Tf (68.8%) Tj /F1 8.9 Tf (, 11/16 on time\), late days drop ) Tj /F2 8.9 Tf (63%) Tj /F1 8.9 Tf ( \(52d ) Tj /F3 8.9 Tf 12.5 TL (\256) Tj /F1 8.9 Tf 12.5 TL ( 19d\), Line Balance Efficiency rises \(56.1% ) Tj /F3 8.9 Tf 12.5 TL (\256) Tj /F1 8.9 Tf 12.5 TL ( ) Tj /F2 8.9 Tf (63.3%) Tj /F1 8.9 Tf (\), and) Tj T* (penalty exposure drops by ) Tj /F2 8.9 Tf ($18,450) Tj /F1 8.9 Tf ( for ) Tj /F2 8.9 Tf ($0) Tj /F1 8.9 Tf (!) Tj T* ET
+Q
+Q
+q
+1 0 0 1 10 6 cm
+q
+BT 1 0 0 1 0 16.1 Tm 12.5 TL /F1 8.9 Tf .078431 .12549 .14902 rg (\177 For permanent 30-day bench strength, certify ) Tj /F2 8.9 Tf (OP-15 Lucas Peltier) Tj /F1 8.9 Tf ( \(WC-03 Afternoon\) and ) Tj /F2 8.9 Tf (OP-19 Gavin Fraser) Tj /F1 8.9 Tf ( \(WC-06) Tj T* (Afternoon\) from Level 2 ) Tj /F3 8.9 Tf 12.5 TL (\256) Tj /F1 8.9 Tf 12.5 TL ( Level 3 \(12h training each\).) Tj T* ET
+Q
+Q
+q
+1 J
+1 j
+.117647 .517647 .286275 RG
+3.5 w
+n 0 0 m 0 121 l S
+Q
+Q
+Q
+q
+1 0 0 1 56.4 621.4 cm
+Q
+ 
+endstream
+endobj
+20 0 obj
+<<
+/Length 9383
+>>
+stream
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+q
+BT /F1 8 Tf 9.6 TL ET
+.321569 .376471 .427451 rg
+BT 1 0 0 1 50.4 30.24 Tm (ShopFloor Planner \227 Make-to-Order Production Planning Guide \(MIT Open Source\)) Tj T* ET
+BT 1 0 0 1 536.248 30.24 Tm (Page 5) Tj T* ET
+Q
+q
+1 0 0 1 56.4 729.4 cm
+q
+BT 1 0 0 1 0 3.5 Tm 17 TL /F2 13.5 Tf .105882 .231373 .352941 rg (Step 6: Paid Trade-Off Frontier & Supplier Risk What-Ifs) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 724.8 cm
+q
+.6 w
+1 J
+.796078 .835294 .882353 RG
+n 0 0 m 499.2 0 l S
+Q
+Q
+q
+1 0 0 1 56.4 692.8 cm
+q
+BT 1 0 0 1 0 16.8 Tm 13 TL /F2 9.2 Tf .078431 .12549 .14902 rg (Where in the App:) Tj /F1 9.2 Tf ( ) Tj /F2 9.2 Tf (Levelling & Trade-offs) Tj /F1 9.2 Tf ( \(Trade-Off Frontier & 7-Option Matrix\) + Sidebar ) Tj /F2 9.2 Tf (3. Paid Trade-Off Levers) Tj /F1 9.2 Tf ( &) Tj T* /F2 9.2 Tf (4. Supply Risk What-If) Tj /F1 9.2 Tf (.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 675.8 cm
+q
+.168627 .423529 .690196 rg
+BT 1 0 0 1 0 2.5 Tm /F2 9.5 Tf 12 TL (Operational Concept) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 630.8 cm
+q
+BT 1 0 0 1 0 29.8 Tm 13 TL /F1 9.2 Tf .078431 .12549 .14902 rg (Once $0 Lean levers are applied, remaining late orders stem from hard physical capacity limits or long-lead PO dates. The) Tj T* /F2 9.2 Tf (7-Option Trade-Off Matrix) Tj /F1 9.2 Tf ( evaluates Overtime \(1.5x\), Subcontracting, and Air-Freight PO Expediting directly against) Tj T* (contractual penalties avoided so leadership can pick the optimal point on the Cost-vs-OTD frontier.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 613.8 cm
+q
+BT 1 0 0 1 0 2.5 Tm 12 TL /F2 9.5 Tf .168627 .423529 .690196 rg (Key Formulas & Calculations) Tj T* ET
+Q
+Q
+q
+1 0 0 1 50.4 564.4 cm
+q
+.945098 .960784 .976471 rg
+n 0 47.4 511.2 -47.4 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 10 6 cm
+q
+BT 1 0 0 1 0 27.1 Tm 11.8 TL /F4 8.3 Tf .105882 .231373 .352941 rg (Incremental_Spend = Sum\(OT_Hrs * OT_Rate\) + Sum\(Sub_Hrs * max\(0, Sub_Rate - 0.5*Int_Rate\)\) +) Tj T* (Sum\(PO_Expedite_Fees\)) Tj  T* (Net_Benefit \($\) = \(Baseline_Penalty_Exposure - Scenario_Penalty_Exposure\) - Incremental_Spend) Tj T* ET
+Q
+Q
+q
+1 J
+1 j
+.168627 .423529 .690196 RG
+3 w
+n 0 0 m 0 47.4 l S
+.580392 .639216 .721569 RG
+.4 w
+n 0 47.4 m 511.2 47.4 l S
+n 0 0 m 511.2 0 l S
+n 0 0 m 0 47.4 l S
+n 511.2 0 m 511.2 47.4 l S
+Q
+Q
+Q
+q
+1 0 0 1 56.4 559.4 cm
+Q
+q
+1 0 0 1 50.4 453.9 cm
+q
+.941176 .992157 .956863 rg
+n 0 105.5 511.2 -105.5 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 10 87 cm
+q
+BT 1 0 0 1 0 3.2 Tm 12.5 TL /F2 9.3 Tf .117647 .517647 .286275 rg (Scenario 6A & 6B \227 Executive Trade-Off Choice & Supplier Slip Stress Test) Tj T* ET
+Q
+Q
+q
+1 0 0 1 10 46.5 cm
+q
+BT 1 0 0 1 0 28.6 Tm -0.118527 Tw 12.5 TL /F1 8.9 Tf .078431 .12549 .14902 rg (\177 Click ) Tj /F2 8.9 Tf (Recover) Tj /F1 8.9 Tf ( in the sidebar to activate Full Recovery \(CR dispatch + Lean + 75% OT + Subcontract + Expedite POs\): ) Tj /F2 8.9 Tf (OTD) Tj T* 0 Tw (reaches 93.8%) Tj /F1 8.9 Tf ( \(15 of 16 orders on time; only 3 late days left\), spending $28,760 to avoid $30,000 in penalties \(still ) Tj /F2 8.9 Tf (+$1,240) Tj T* (net positive) Tj /F1 8.9 Tf ( while protecting customer relationships!\).) Tj T* ET
+Q
+Q
+q
+1 0 0 1 10 6 cm
+q
+BT 1 0 0 1 0 28.6 Tm 12.5 TL /F1 8.9 Tf .078431 .12549 .14902 rg (\177 ) Tj /F2 8.9 Tf (Supplier Slip What-If:) Tj /F1 8.9 Tf ( Reset to ) Tj /F2 8.9 Tf (Base) Tj /F1 8.9 Tf (, select ) Tj /F2 8.9 Tf (SUP-07 Solstice Outdoor Displays) Tj /F1 8.9 Tf ( under ) Tj /F5 8.9 Tf (4. Supply Risk What-If) Tj /F1 8.9 Tf (, and slide) Tj T* (to ) Tj /F2 8.9 Tf (+10 days) Tj /F1 8.9 Tf (: penalty exposure rises ) Tj /F2 8.9 Tf (+$3,750) Tj /F1 8.9 Tf ( \($31,650 ) Tj /F3 8.9 Tf 12.5 TL (\256) Tj /F1 8.9 Tf 12.5 TL ( $35,400\), quantifying the exact business case for dual-sourcing) Tj T* (outdoor LCD modules.) Tj T* ET
+Q
+Q
+q
+1 J
+1 j
+.117647 .517647 .286275 RG
+3.5 w
+n 0 0 m 0 105.5 l S
+Q
+Q
+Q
+q
+1 0 0 1 56.4 449.9 cm
+Q
+q
+1 0 0 1 56.4 446.9 cm
+Q
+q
+1 0 0 1 50.4 317.94 cm
+q
+.105882 .231373 .352941 rg
+n 0 128.96 511.2 -16.12 re f*
+.835294 .960784 .890196 rg
+n 0 48.36 511.2 -16.12 re f*
+.909804 .956863 .992157 rg
+n 0 16.12 511.2 -16.12 re f*
+1 1 1 rg
+BT /F2 7.6 Tf 9.12 TL ET
+BT 1 0 0 1 6 117.86 Tm (Strategy Option) Tj T* ET
+BT 1 0 0 1 153.6 117.86 Tm (OTD %) Tj T* ET
+BT 1 0 0 1 195.36 117.86 Tm (Late Jobs) Tj T* ET
+BT 1 0 0 1 240 117.86 Tm (Late Days) Tj T* ET
+BT 1 0 0 1 284.64 117.86 Tm (Extra Spend) Tj T* ET
+BT 1 0 0 1 340.8 117.86 Tm (Penalties Saved) Tj T* ET
+BT 1 0 0 1 404.16 117.86 Tm (Net Gain) Tj T* ET
+BT 1 0 0 1 458.16 117.86 Tm (Tag) Tj T* ET
+0 0 0 rg
+BT /F1 7.6 Tf 9.12 TL ET
+BT 1 0 0 1 6 101.74 Tm (0. Base Schedule \(As-Is\)) Tj T* ET
+BT 1 0 0 1 153.6 101.74 Tm (50.0%) Tj T* ET
+BT 1 0 0 1 195.36 101.74 Tm (8) Tj T* ET
+BT 1 0 0 1 240 101.74 Tm (52) Tj T* ET
+BT 1 0 0 1 284.64 101.74 Tm ($0) Tj T* ET
+BT 1 0 0 1 340.8 101.74 Tm ($0) Tj T* ET
+BT 1 0 0 1 404.16 101.74 Tm ($0) Tj T* ET
+BT 1 0 0 1 458.16 101.74 Tm (Baseline) Tj T* ET
+BT 1 0 0 1 6 85.62 Tm (1. Level Slack Jobs \($0\)) Tj T* ET
+BT 1 0 0 1 153.6 85.62 Tm (50.0%) Tj T* ET
+BT 1 0 0 1 195.36 85.62 Tm (8) Tj T* ET
+BT 1 0 0 1 240 85.62 Tm (41) Tj T* ET
+BT 1 0 0 1 284.64 85.62 Tm ($0) Tj T* ET
+BT 1 0 0 1 340.8 85.62 Tm ($7,350) Tj T* ET
+BT 1 0 0 1 404.16 85.62 Tm (+$7,350) Tj T* ET
+BT 1 0 0 1 458.16 85.62 Tm (Single lever) Tj T* ET
+BT 1 0 0 1 6 69.5 Tm (2. Campaign Colour Batching \($0\)) Tj T* ET
+BT 1 0 0 1 153.6 69.5 Tm (62.5%) Tj T* ET
+BT 1 0 0 1 195.36 69.5 Tm (6) Tj T* ET
+BT 1 0 0 1 240 69.5 Tm (25) Tj T* ET
+BT 1 0 0 1 284.64 69.5 Tm ($0) Tj T* ET
+BT 1 0 0 1 340.8 69.5 Tm ($13,650) Tj T* ET
+BT 1 0 0 1 404.16 69.5 Tm (+$13,650) Tj T* ET
+BT 1 0 0 1 458.16 69.5 Tm (Single lever) Tj T* ET
+BT 1 0 0 1 6 53.38 Tm (3. Rebalance Cross-Trained Crew \($0\)) Tj T* ET
+BT 1 0 0 1 153.6 53.38 Tm (50.0%) Tj T* ET
+BT 1 0 0 1 195.36 53.38 Tm (8) Tj T* ET
+BT 1 0 0 1 240 53.38 Tm (42) Tj T* ET
+BT 1 0 0 1 284.64 53.38 Tm ($0) Tj T* ET
+BT 1 0 0 1 340.8 53.38 Tm ($5,300) Tj T* ET
+BT 1 0 0 1 404.16 53.38 Tm (+$5,300) Tj T* ET
+BT 1 0 0 1 458.16 53.38 Tm (Single lever) Tj T* ET
+BT /F2 7.6 Tf 9.12 TL ET
+BT 1 0 0 1 6 37.26 Tm (4. Combined Lean Levers \($0\)) Tj T* ET
+BT 1 0 0 1 153.6 37.26 Tm (68.8%) Tj T* ET
+BT 1 0 0 1 195.36 37.26 Tm (5) Tj T* ET
+BT 1 0 0 1 240 37.26 Tm (19) Tj T* ET
+BT 1 0 0 1 284.64 37.26 Tm ($0) Tj T* ET
+BT 1 0 0 1 340.8 37.26 Tm ($18,450) Tj T* ET
+BT 1 0 0 1 404.16 37.26 Tm (+$18,450) Tj T* ET
+BT 1 0 0 1 458.16 37.26 Tm (Best $0 & Best ROI) Tj T* ET
+BT /F1 7.6 Tf 9.12 TL ET
+BT 1 0 0 1 6 21.14 Tm (5. Lean + Targeted Overtime) Tj T* ET
+BT 1 0 0 1 153.6 21.14 Tm (81.2%) Tj T* ET
+BT 1 0 0 1 195.36 21.14 Tm (3) Tj T* ET
+BT 1 0 0 1 240 21.14 Tm (14) Tj T* ET
+BT 1 0 0 1 284.64 21.14 Tm ($15,634) Tj T* ET
+BT 1 0 0 1 340.8 21.14 Tm ($20,700) Tj T* ET
+BT 1 0 0 1 404.16 21.14 Tm (+$5,066) Tj T* ET
+BT 1 0 0 1 458.16 21.14 Tm (Net-positive OT) Tj T* ET
+BT 1 0 0 1 6 5.02 Tm (6. Full Recovery \(Lean+Exp+OT/Sub\)) Tj T* ET
+BT 1 0 0 1 153.6 5.02 Tm (93.8%) Tj T* ET
+BT 1 0 0 1 195.36 5.02 Tm (1) Tj T* ET
+BT 1 0 0 1 240 5.02 Tm (3) Tj T* ET
+BT 1 0 0 1 284.64 5.02 Tm ($28,760) Tj T* ET
+BT 1 0 0 1 340.8 5.02 Tm ($30,000) Tj T* ET
+BT 1 0 0 1 404.16 5.02 Tm (+$1,240) Tj T* ET
+BT 1 0 0 1 458.16 5.02 Tm (Max Customer OTD) Tj T* ET
+q
+1 J
+1 j
+.796078 .835294 .882353 RG
+.35 w
+n 0 112.84 m 511.2 112.84 l S
+n 0 96.72 m 511.2 96.72 l S
+n 0 80.6 m 511.2 80.6 l S
+n 0 64.48 m 511.2 64.48 l S
+n 0 48.36 m 511.2 48.36 l S
+n 0 32.24 m 511.2 32.24 l S
+n 0 16.12 m 511.2 16.12 l S
+n 0 0 m 511.2 0 l S
+Q
+Q
+Q
+q
+1 0 0 1 56.4 311.94 cm
+Q
+q
+1 0 0 1 56.4 282.94 cm
+q
+BT 1 0 0 1 0 3.5 Tm 17 TL /F2 13.5 Tf .105882 .231373 .352941 rg (Step 7: ERP Transaction Hygiene, Alerts & Weekly Action Pack) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 278.34 cm
+q
+.6 w
+1 J
+.796078 .835294 .882353 RG
+n 0 0 m 499.2 0 l S
+Q
+Q
+q
+1 0 0 1 56.4 259.34 cm
+q
+BT 1 0 0 1 0 3.8 Tm 13 TL /F2 9.2 Tf .078431 .12549 .14902 rg (Where in the App:) Tj /F1 9.2 Tf ( ) Tj /F2 9.2 Tf (Workforce & ERP Hygiene) Tj /F1 9.2 Tf ( \(bottom table\), ) Tj /F2 9.2 Tf (Alerts & Action Log) Tj /F1 9.2 Tf (, and ) Tj /F2 9.2 Tf (Data & Exports) Tj /F1 9.2 Tf (.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 242.34 cm
+q
+.168627 .423529 .690196 rg
+BT 1 0 0 1 0 2.5 Tm /F2 9.5 Tf 12 TL (Operational Concept) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 197.34 cm
+q
+.078431 .12549 .14902 rg
+BT 1 0 0 1 0 29.8 Tm /F1 9.2 Tf 13 TL (Clean scheduling requires clean ERP transactions \(SAP PP COGI / Epicor Kinetic Job Closing\): unposted completions) Tj T* (delay customer billing \(Cash\), while missing clock-outs and scrap backflush errors distort routing standards \(Cost\).) Tj T* (Converting top alerts into owned, due-dated actions closes the weekly management loop.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 56.4 180.34 cm
+q
+BT 1 0 0 1 0 2.5 Tm 12 TL /F2 9.5 Tf .168627 .423529 .690196 rg (Key Formulas & Calculations) Tj T* ET
+Q
+Q
+q
+1 0 0 1 50.4 142.74 cm
+q
+.945098 .960784 .976471 rg
+n 0 35.6 511.2 -35.6 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 10 6 cm
+q
+BT 1 0 0 1 0 15.3 Tm 11.8 TL /F4 8.3 Tf .105882 .231373 .352941 rg (ERP_Exception_Age_Days = AsOf_Date - Created_Date | Overdue iff Age_Days > ERP_Max_Age_Days \(3d\)) Tj  T* (Alert_Sort_Order = \(Severity_Rank [Critical -> Warning -> Info], Due_Date ASC, Impact DESC\)) Tj T* ET
+Q
+Q
+q
+1 J
+1 j
+.168627 .423529 .690196 RG
+3 w
+n 0 0 m 0 35.6 l S
+.580392 .639216 .721569 RG
+.4 w
+n 0 35.6 m 511.2 35.6 l S
+n 0 0 m 511.2 0 l S
+n 0 0 m 0 35.6 l S
+n 511.2 0 m 511.2 35.6 l S
+Q
+Q
+Q
+q
+1 0 0 1 56.4 137.74 cm
+Q
+ 
+endstream
+endobj
+21 0 obj
+<<
+/Length 1862
+>>
+stream
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+q
+BT /F1 8 Tf 9.6 TL ET
+.321569 .376471 .427451 rg
+BT 1 0 0 1 50.4 30.24 Tm (ShopFloor Planner \227 Make-to-Order Production Planning Guide \(MIT Open Source\)) Tj T* ET
+BT 1 0 0 1 536.248 30.24 Tm (Page 6) Tj T* ET
+Q
+q
+1 0 0 1 50.4 637.9 cm
+q
+.941176 .992157 .956863 rg
+n 0 108.5 511.2 -108.5 re f*
+0 0 0 rg
+BT /F1 10 Tf 12 TL ET
+q
+1 0 0 1 10 90 cm
+q
+BT 1 0 0 1 0 3.2 Tm 12.5 TL /F2 9.3 Tf .117647 .517647 .286275 rg (Scenario 7A \227 Month-End WIP Cleanup & Exporting Meeting Packs) Tj T* ET
+Q
+Q
+q
+1 0 0 1 10 62 cm
+q
+BT 1 0 0 1 0 16.1 Tm 12.5 TL /F1 8.9 Tf .078431 .12549 .14902 rg (\177 On ) Tj /F2 8.9 Tf (Workforce & ERP Hygiene) Tj /F1 8.9 Tf (, clear the 3 overdue items \(>3d\): ) Tj /F2 8.9 Tf (ERP-401) Tj /F1 8.9 Tf ( \(shipped order CO-2400A has ) Tj /F2 8.9 Tf ($4,550) Tj /F1 8.9 Tf ( unposted) Tj T* (completion aged 6d blocking invoicing\) and ) Tj /F2 8.9 Tf (ERP-402) Tj /F1 8.9 Tf ( \($697 welding variance\).) Tj T* ET
+Q
+Q
+q
+1 0 0 1 10 34 cm
+q
+BT 1 0 0 1 0 16.1 Tm 12.5 TL /F1 8.9 Tf .078431 .12549 .14902 rg (\177 On ) Tj /F2 8.9 Tf (Alerts & Action Log) Tj /F1 8.9 Tf (, click ) Tj /F2 8.9 Tf (+ Promote top Critical/Warning alerts to Action Log) Tj /F1 8.9 Tf ( and update owners inline during the) Tj T* (weekly production meeting.) Tj T* ET
+Q
+Q
+q
+1 0 0 1 10 6 cm
+q
+BT 1 0 0 1 0 16.1 Tm 12.5 TL /F1 8.9 Tf .078431 .12549 .14902 rg (\177 On ) Tj /F2 8.9 Tf (Data & Exports) Tj /F1 8.9 Tf (, download the ) Tj /F2 8.9 Tf (Formatted Excel Report \(.xlsx\)) Tj /F1 8.9 Tf (, ) Tj /F2 8.9 Tf (Schedule & Trade-Off Pack \(.pdf\)) Tj /F1 8.9 Tf (, ) Tj /F2 8.9 Tf (Tier 2 SQDCC) Tj T* (Daily Board \(.pdf\)) Tj /F1 8.9 Tf (, or ) Tj /F2 8.9 Tf (Power Query Workbook \(.xlsx\)) Tj /F1 8.9 Tf (.) Tj T* ET
+Q
+Q
+q
+1 J
+1 j
+.117647 .517647 .286275 RG
+3.5 w
+n 0 0 m 0 108.5 l S
+Q
+Q
+Q
+q
+1 0 0 1 56.4 633.9 cm
+Q
+ 
+endstream
+endobj
+xref
+0 22
+0000000000 65535 f 
+0000000061 00000 n 
+0000000132 00000 n 
+0000000239 00000 n 
+0000000351 00000 n 
+0000000428 00000 n 
+0000000538 00000 n 
+0000000733 00000 n 
+0000000848 00000 n 
+0000001043 00000 n 
+0000001238 00000 n 
+0000001434 00000 n 
+0000001630 00000 n 
+0000001826 00000 n 
+0000001896 00000 n 
+0000002226 00000 n 
+0000002319 00000 n 
+0000009731 00000 n 
+0000018118 00000 n 
+0000025460 00000 n 
+0000027790 00000 n 
+0000037225 00000 n 
+trailer
+<<
+/ID 
+[<1ed92125767e9f1ee5784db36af5d2b8><1ed92125767e9f1ee5784db36af5d2b8>]
+% ReportLab generated PDF document -- digest (opensource)
+
+/Info 14 0 R
+/Root 13 0 R
+/Size 22
+>>
+startxref
+39139
+%%EOF
