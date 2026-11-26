@@ -1,0 +1,44 @@
+parent_item,component_item,qty_per,scrap_pct,consume_at_seq,notes
+FG-PYLON-8M,SUB-CAB-ALU,1.0,0.0,70,Main upper cabinet
+FG-PYLON-8M,SUB-STL-BASE,1.0,0.0,70,Pylon structural mast
+FG-PYLON-8M,SUB-LED-TRAY,2.0,0.0,70,Double-sided illumination
+FG-PYLON-8M,SUB-FACE-PC,1.0,0.0,70,Printed polycarbonate faces
+FG-PYLON-8M,BUY-CRATE-HD,1.0,0.0,80,Flatbed shipping crate
+FG-CHAN-SET,SUB-CHAN-CAN,1.0,0.0,60,Formed channel letter bodies
+FG-CHAN-SET,BUY-ACR-CLR,2.0,5.0,20,Laser-cut halo acrylic backs
+FG-CHAN-SET,BUY-LED-MOD,1.5,0.0,60,Internal LED illumination
+FG-CHAN-SET,BUY-DRV-240W,2.0,0.0,60,Remote power supply pair
+FG-CHAN-SET,BUY-HARN-UL,1.0,0.0,60,UL disconnect & raceway wiring
+FG-CHAN-SET,BUY-CRATE-HD,0.5,0.0,80,Shared pallet crate
+FG-TOTEM-55,SUB-TOT-CHASS,1.0,0.0,60,Weatherproof kiosk body
+FG-TOTEM-55,BUY-LCD-55HB,1.0,0.0,60,High-bright outdoor LCD
+FG-TOTEM-55,BUY-DRV-240W,2.0,0.0,60,Internal thermal & display PSU
+FG-TOTEM-55,BUY-HARN-UL,1.0,0.0,60,GFCI & data harness
+FG-TOTEM-55,BUY-CRATE-HD,1.0,0.0,80,Vertical shock-mount crate
+FG-ROLL-KIT,BUY-MEDIA-3M,0.35,4.0,50,Printed campaign graphic vinyl
+FG-ROLL-KIT,BUY-INK-UV,0.12,0.0,50,UV ink consumption
+FG-ROLL-KIT,BUY-ACR-CLR,1.0,3.0,20,Rigid graphic backer
+FG-ROLL-KIT,BUY-SNAP-FRM,1.0,0.0,70,Snap-edge aluminum frame
+FG-WAY-PKG,SUB-WAY-BLADE,1.0,0.0,50,Extruded sign blades
+FG-WAY-PKG,BUY-MEDIA-3M,0.25,3.0,50,Tactile & vinyl graphics
+FG-WAY-PKG,BUY-ACR-CLR,1.0,2.0,20,Directory insert panel
+FG-WAY-PKG,BUY-CRATE-HD,0.5,0.0,80,Protective pack
+SUB-CAB-ALU,BUY-EXT-200,4.0,3.0,20,Perimeter cabinet extrusions
+SUB-CAB-ALU,BUY-ALU-3MM,3.0,4.0,20,Internal gussets & dividers
+SUB-CAB-ALU,BUY-PWD-ARC,0.4,0.0,40,Cabinet powder coat
+SUB-STL-BASE,BUY-STL-HSS,1.0,0.0,20,Steel column & anchor kit
+SUB-STL-BASE,BUY-PWD-ARC,0.3,0.0,40,Primer & topcoat
+SUB-LED-TRAY,BUY-ALU-3MM,1.5,2.0,20,Reflective LED mounting pan
+SUB-LED-TRAY,BUY-LED-MOD,1.0,0.0,60,24V LED string
+SUB-LED-TRAY,BUY-DRV-240W,1.0,0.0,60,240W dimmable driver
+SUB-LED-TRAY,BUY-HARN-UL,0.5,0.0,60,Internal tray harness
+SUB-FACE-PC,BUY-PC-UV,2.0,5.0,20,Twin polycarbonate faces
+SUB-FACE-PC,BUY-MEDIA-3M,0.4,3.0,50,Translucent diffused film
+SUB-FACE-PC,BUY-INK-UV,0.15,0.0,50,Day/night double-strike UV ink
+SUB-CHAN-CAN,BUY-ALU-3MM,2.5,5.0,20,Letter backs & coil returns
+SUB-CHAN-CAN,BUY-PWD-ARC,0.25,0.0,40,Return colour coat
+SUB-TOT-CHASS,BUY-ALU-3MM,4.0,4.0,20,CNC formed kiosk skin
+SUB-TOT-CHASS,BUY-STL-HSS,0.5,0.0,30,Internal security frame
+SUB-TOT-CHASS,BUY-PWD-ARC,0.45,0.0,40,Textured architectural finish
+SUB-WAY-BLADE,BUY-EXT-200,2.0,2.0,20,Modular blade extrusions
+SUB-WAY-BLADE,BUY-PWD-ARC,0.25,0.0,40,Matte bronze/slate finish

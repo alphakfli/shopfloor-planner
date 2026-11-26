@@ -16,6 +16,12 @@ from shopfloor.scheduler import ScheduleResult
 DEFAULT_DB_PATH = Path(__file__).resolve().parents[2] / "data" / "shopfloor_state.db"
 
 
+def company_state_key(company: str | None) -> str:
+    """Canonical SQLite key derived from Settings.company so daily ERP file renames retain history."""
+    cleaned = " ".join(str(company or "").strip().lower().split())
+    return cleaned or "default"
+
+
 @dataclass
 class PlanComparison:
     baseline_version: int

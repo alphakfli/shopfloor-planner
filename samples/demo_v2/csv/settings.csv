@@ -1,0 +1,25 @@
+setting,value,description
+company,Northstar Custom Signs & Graphics,Company or plant display name
+as_of_date,2026-11-23,Planning snapshot date (YYYY-MM-DD)
+currency,$,Currency symbol for cost and revenue displays
+horizon_weeks,8,Finite scheduling horizon in weeks
+ot_multiplier,1.5,Overtime cost multiplier vs base wage
+subcontract_markup,1.35,Subcontract rate multiplier when not specified
+target_otd_pct,95.0,Customer on-time delivery target (%)
+target_fpy_pct,97.0,First-pass yield quality target (%)
+target_attainment_pct,95.0,Daily schedule attainment target (%)
+target_productivity_pct,96.0,Earned vs actual labour productivity target (%)
+max_util_pct,92.0,Work centre overload warning threshold (%)
+past_due_arrival_days,6,Assumed days from today for past-due POs to arrive
+erp_max_age_days,3,Max age in days before an open ERP exception turns overdue
+shop_day_start_hour,6.0,Day shift start hour (24h)
+shop_now_hour,12.0,Current clock hour for intra-shift attainment
+levelling_min_priority,3,Minimum priority tier eligible for slack levelling (e.g. 3)
+levelling_min_slack_days,7,Minimum slack workdays required before levelling defers an order
+levelling_defer_fraction,0.6,Fraction of excess slack deferred when levelling (0..1)
+levelling_max_defer_days,8,Max working days a flexible job may be deferred by levelling
+levelling_safety_buffer_days,5,Minimum working days buffer preserved before due date
+rebalance_assist_factor,0.35,Cell output boost fraction per extra cross-trained assist operator
+overtime_trigger,late_or_risk,When overtime activates: late_or_risk | priority_1_2 | any_queue
+overtime_risk_buffer_days,2,Buffer days before due date below which late_or_risk triggers OT
+frozen_days,3,Frozen horizon working days protected when locking to a published plan

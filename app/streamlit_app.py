@@ -21,7 +21,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from shopfloor.db import PlanStore
+from shopfloor.db import PlanStore, company_state_key
 from shopfloor.engine import Scenario, fmt_money, run
 from shopfloor.io import load_files, load_path, template_bytes, workbook_bytes
 from shopfloor.models import COMPLETED_STATUS, OVERTIME_TRIGGERS, normalize
@@ -177,7 +177,6 @@ with st.sidebar:
 
     if src_mode == "Sample company":
         data = _get_sample()
-        dkey = "sample"
         st.caption(
             "**Northstar Custom Signs & Graphics** (fictional MTO plant): "
             "16 active orders, routed sub-assemblies, per-day calendar, 8 work centres, 28 operators."
@@ -185,8 +184,7 @@ with st.sidebar:
     elif src_mode.startswith("ERP Drop"):
         xlsx_f = sorted(_DROP_DIR.glob("*.xlsx"))
         data, issues = load_path(xlsx_f[0] if xlsx_f else _DROP_DIR)
-        dkey = f"erp_drop:{xlsx_f[0].name if xlsx_f else 'csv'}"
-        st.caption(f"Loaded scheduled ERP drop from `data/erp_drop` ({dkey}).")
+        st.caption(f"Loaded scheduled ERP drop from `data/erp_drop` ({xlsx_f[0].name if xlsx_f else 'CSV folder'}).")
     else:
         uploads = st.file_uploader(
             "Upload one `.xlsx` workbook or multiple `.csv` tables",
@@ -198,9 +196,11 @@ with st.sidebar:
             st.info("Upload a workbook/CSVs to begin, or switch back to **Sample company**.")
             st.stop()
         data, issues = _parse_uploads(tuple((u.name, u.getvalue()) for u in uploads))
-        dkey = "upload:" + "|".join(sorted(u.name for u in uploads))
         if any(i.severity == "error" for i in issues):
             st.error("Uploaded data has validation errors. Check **Data & Exports**.")
+
+    # Key SQLite state by company setting (not upload filename) so daily ERP drops preserve history!
+    dkey = company_state_key(data.settings.company)
 
     # Load persistent operational state (actions, countermeasures, manual overrides) from SQLite!
     persisted_actions = store.load_table(dkey, "actions", fallback=data.actions)

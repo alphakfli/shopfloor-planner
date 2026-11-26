@@ -1,0 +1,9 @@
+date,week_start,wc_id,day_type,available_pct,overtime_hours,reason
+2026-11-28,,WC-03,Overtime_Shift,0.0,12.0,Saturday welding recovery shift window
+2026-11-28,,WC-05,Overtime_Shift,0.0,12.0,Saturday UV print recovery shift window
+2026-12-02,,WC-04,Maintenance,50.0,0.0,Powder booth filter & burner PM (half-day)
+2026-12-05,,WC-03,Overtime_Shift,0.0,12.0,Saturday welding recovery shift window
+2026-12-09,,WC-05,Maintenance,60.0,0.0,UV flatbed printhead calibration & lamp swap
+2026-12-25,,ALL,Holiday,0.0,0.0,Christmas Day statutory plant holiday
+2026-12-28,,ALL,Holiday,0.0,0.0,Boxing Day observed statutory holiday
+2027-01-01,,ALL,Holiday,0.0,0.0,New Year's Day statutory plant holiday

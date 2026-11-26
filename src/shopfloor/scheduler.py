@@ -340,15 +340,22 @@ def run_schedule(
     frozen_cutoff = s.as_of_date + timedelta(days=max(0, int(s.frozen_days)))
     frozen_order_rank: dict[str, int] = {}
     frozen_op_start: dict[tuple[str, str, int], date] = {}
+    frozen_ops_ordered: list[tuple[str, str, int, date]] = []
     if cfg.respect_frozen_zone and cfg.frozen_plan_ops is not None and not cfg.frozen_plan_ops.empty and s.frozen_days > 0:
         f_df = cfg.frozen_plan_ops.copy()
         f_df["start_date"] = pd.to_datetime(f_df["start_date"], errors="coerce")
-        in_fz = f_df[f_df["start_date"].notna() & (f_df["start_date"].dt.date <= frozen_cutoff)].sort_values("start_date")
+        in_fz = f_df[f_df["start_date"].notna() & (f_df["start_date"].dt.date <= frozen_cutoff)].sort_values(
+            ["start_date", "seq"], ascending=[True, True]
+        )
         for r_i, fr in enumerate(in_fz.itertuples()):
             if fr.order_id not in frozen_order_rank:
                 frozen_order_rank[fr.order_id] = r_i
             sub_tag = str(getattr(fr, "work_item", fr.product_family))
-            frozen_op_start[(fr.order_id, sub_tag, int(fr.seq))] = pd.Timestamp(fr.start_date).date()
+            f_start = pd.Timestamp(fr.start_date).date()
+            key = (str(fr.order_id), sub_tag, int(fr.seq))
+            if key not in frozen_op_start:
+                frozen_op_start[key] = f_start
+                frozen_ops_ordered.append((str(fr.order_id), sub_tag, int(fr.seq), f_start))
 
     # Estimate work content per order (including sub-assembly routings!)
     mrp_idx = mrp.order_readiness.set_index("order_id") if not mrp.order_readiness.empty else pd.DataFrame()
@@ -745,6 +752,41 @@ def run_schedule(
         )
         return s_dt, next_avail_dt, rec
 
+    # Pre-book frozen operations FIRST on their published WC & start date so newly added rush orders
+    # cannot steal their reserved capacity or shift their start dates.
+    prebooked_ops: dict[tuple[str, str, int], tuple[date | None, date | None, dict]] = {}
+    if frozen_ops_ordered:
+        active_by_id = {it["row"].order_id: it for it in active_list}
+        sub_wo_lookup = {(sw.order_id, sw.sub_item_id): sw for sws in sub_wos_by_ord.values() for sw in sws}
+        rt_lookup = {(str(r.product_family), int(r.seq)): r for r in data.routings.itertuples()}
+        for f_ord_id, f_work_item, f_seq, f_start_dt in frozen_ops_ordered:
+            pkey = (f_ord_id, f_work_item, f_seq)
+            if pkey in prebooked_ops or f_ord_id not in active_by_id:
+                continue
+            f_item = active_by_id[f_ord_id]
+            fo = f_item["row"]
+            is_sub = f_work_item != fo.product_family
+            if is_sub:
+                sw = sub_wo_lookup.get((f_ord_id, f_work_item))
+                if sw is None or not sw.has_routing or fo.status == "In progress":
+                    continue
+                qty_step = float(sw.net_qty)
+                wip_pct = 0.0
+            else:
+                if f_seq < int(fo.from_seq):
+                    continue
+                qty_step = float(fo.qty)
+                wip_pct = float(fo.current_op_pct_complete) if (fo.status == "In progress" and f_seq == int(fo.from_seq)) else 0.0
+            stp = rt_lookup.get((f_work_item, f_seq))
+            if stp is None:
+                continue
+            s_dt, nxt_dt, rec = _schedule_single_step(
+                fo, f_work_item, is_sub, stp, qty_step, f_start_dt, f_item["due_dt"],
+                0.0, f_item["force_ot"], wip_pct, f_item["is_pinned"], True,
+            )
+            rec["frozen"] = True
+            prebooked_ops[pkey] = (s_dt, nxt_dt, rec)
+
     # Schedule each order: first its routed Make sub-assemblies, then its parent assembly steps!
     for item in active_list:
         o = item["row"]
@@ -775,14 +817,18 @@ def run_schedule(
 
                 sw_steps = list(data.routings[data.routings["product_family"] == sw.sub_item_id].sort_values("seq").itertuples())
                 for s_i, stp in enumerate(sw_steps):
-                    rem_ds = sum(
-                        _est_step_days(r.wc_id, float(sw.net_qty), float(r.setup_hours), float(r.run_hours_per_unit), int(r.max_parallel))
-                        for r in sw_steps[s_i + 1 :]
-                    ) + 2.0
-                    s_dt, nxt_dt, rec = _schedule_single_step(
-                        o, sw.sub_item_id, True, stp, float(sw.net_qty), sw_cur_dt, due_dt,
-                        rem_ds, item["force_ot"], 0.0, item["is_pinned"], item["is_frozen"],
-                    )
+                    pkey = (o.order_id, sw.sub_item_id, int(stp.seq))
+                    if pkey in prebooked_ops:
+                        s_dt, nxt_dt, rec = prebooked_ops[pkey]
+                    else:
+                        rem_ds = sum(
+                            _est_step_days(r.wc_id, float(sw.net_qty), float(r.setup_hours), float(r.run_hours_per_unit), int(r.max_parallel))
+                            for r in sw_steps[s_i + 1 :]
+                        ) + 2.0
+                        s_dt, nxt_dt, rec = _schedule_single_step(
+                            o, sw.sub_item_id, True, stp, float(sw.net_qty), sw_cur_dt, due_dt,
+                            rem_ds, item["force_ot"], 0.0, item["is_pinned"], item["is_frozen"],
+                        )
                     op_rows.append(rec)
                     tot_hrs += rec["total_hours"]
                     tot_setup += rec["setup_hours"]
@@ -863,15 +909,19 @@ def run_schedule(
                     if g_ord == o.order_id and g_seq <= int(stp.seq) and g_dt > cur_dt:
                         cur_dt = g_dt
 
-            wip_pct = float(o.current_op_pct_complete) if (o.status == "In progress" and int(stp.seq) == int(o.from_seq)) else 0.0
-            rem_ds = sum(
-                _est_step_days(r.wc_id, float(o.qty), float(r.setup_hours), float(r.run_hours_per_unit), int(r.max_parallel))
-                for r in top_steps[t_i + 1 :]
-            )
-            s_dt, nxt_dt, rec = _schedule_single_step(
-                o, o.product_family, False, stp, float(o.qty), cur_dt, due_dt,
-                rem_ds, item["force_ot"], wip_pct, item["is_pinned"], item["is_frozen"],
-            )
+            pkey = (o.order_id, o.product_family, int(stp.seq))
+            if pkey in prebooked_ops:
+                s_dt, nxt_dt, rec = prebooked_ops[pkey]
+            else:
+                wip_pct = float(o.current_op_pct_complete) if (o.status == "In progress" and int(stp.seq) == int(o.from_seq)) else 0.0
+                rem_ds = sum(
+                    _est_step_days(r.wc_id, float(o.qty), float(r.setup_hours), float(r.run_hours_per_unit), int(r.max_parallel))
+                    for r in top_steps[t_i + 1 :]
+                )
+                s_dt, nxt_dt, rec = _schedule_single_step(
+                    o, o.product_family, False, stp, float(o.qty), cur_dt, due_dt,
+                    rem_ds, item["force_ot"], wip_pct, item["is_pinned"], item["is_frozen"],
+                )
             op_rows.append(rec)
             tot_hrs += rec["total_hours"]
             tot_setup += rec["setup_hours"]

@@ -10,8 +10,9 @@ import pandas as pd
 import pytest
 
 from shopfloor.bom_mrp import rolled_material_cost, run_mrp
-from shopfloor.db import PlanStore
-from shopfloor.engine import run
+from shopfloor.db import PlanStore, company_state_key
+from shopfloor.engine import Scenario, run
+from shopfloor.io import load_path
 from shopfloor.models import Dataset, Settings, empty_table, normalize, validate_dataset
 from shopfloor.sample import build_sample
 from shopfloor.scheduler import ScheduleConfig, run_schedule
@@ -365,3 +366,82 @@ def test_sqlite_plan_store_versioning_and_pinning(tmp_path: Path):
     res_pinned = run(ds_pinned)
     assert bool(res_pinned.schedule.orders.set_index("order_id").loc["CO-2410", "pinned"])
     assert not res_pinned.dispatch_list.empty
+
+
+def test_frozen_zone_prebooks_and_resists_p1_rush_order(tmp_path: Path):
+    """Publishing with frozen_days=5 and adding a P1 rush order must keep EVERY frozen op on its published start date."""
+    store = PlanStore(tmp_path / "frozen.db")
+    ds = build_sample()
+    ds = replace(ds, settings=replace(ds.settings, frozen_days=5))
+    ckey = company_state_key(ds.settings.company)
+
+    # Publish baseline plan v1
+    res_v1 = run(ds)
+    v1 = store.publish_plan(ckey, "Base", res_v1.summary(), res_v1.schedule, label="v1")
+    _, _, v1_ops = store.get_version_tables(v1)
+
+    cutoff = pd.Timestamp(ds.settings.as_of_date) + pd.Timedelta(days=5)
+    frozen_v1 = v1_ops[v1_ops["start_date"].notna() & (v1_ops["start_date"] <= cutoff)].copy()
+    assert len(frozen_v1) >= 10
+
+    # Inject a brand-new P1 rush order starting today with a 4-day due date
+    rush_row = pd.DataFrame(
+        [
+            (
+                "CO-RUSH", "Emergency Client", "Rush Channel Letters", "FG-CHAN-SET",
+                "Channel Letters", "Crimson Red", 6.0, 1, "2026-11-23", "2026-11-23", True,
+                "2026-11-23", "2026-11-27", None, 40000.0, 1500.0, "Released", 10, 0.0, "P1 rush",
+            )
+        ],
+        columns=ds.orders.columns,
+    )
+    ds_rush = replace(ds, orders=normalize("orders", pd.concat([ds.orders, rush_row], ignore_index=True)))
+
+    res_v2 = run(ds_rush, Scenario(name="With P1 Rush", respect_frozen_zone=True, frozen_plan_ops=v1_ops))
+    v2_ops = res_v2.schedule.operations
+
+    # Assert EVERY frozen operation kept its EXACT published start_date and wc_id!
+    v2_lookup = {
+        (r.order_id, r.work_item, int(r.seq)): (r.wc_id, pd.Timestamp(r.start_date), bool(r.frozen))
+        for r in v2_ops.itertuples()
+    }
+    for fr in frozen_v1.itertuples():
+        key = (fr.order_id, fr.work_item, int(fr.seq))
+        assert key in v2_lookup, f"Missing frozen op {key}"
+        wc2, start2, is_fz = v2_lookup[key]
+        assert wc2 == fr.wc_id
+        assert start2 == pd.Timestamp(fr.start_date), f"Frozen op {key} shifted from {fr.start_date} to {start2}"
+        assert is_fz is True
+
+
+def test_v010_samples_csv_loads_and_runs_cleanly():
+    """Restored v0.1.0 samples/csv (with new columns defaulted) loads with zero errors and runs cleanly."""
+    root = Path(__file__).resolve().parents[1]
+    ds_v1, issues = load_path(root / "samples" / "csv")
+    errs = [i for i in issues if i.severity == "error"]
+    assert not errs, errs
+
+    # Verify v0.1.0 values were NOT altered (from_seq, qty, due_date)
+    ords = ds_v1.orders.set_index("order_id")
+    assert int(ords.loc["CO-2401", "from_seq"]) == 30
+    assert float(ords.loc["CO-2406", "qty"]) == 9.0
+    assert ords.loc["CO-2406", "due_date"] == pd.Timestamp("2026-12-21")
+
+    res = run(ds_v1)
+    assert res.summary()["active_orders"] == 16
+    assert not res.dispatch_list.empty
+
+
+def test_sqlite_state_keyed_by_company_not_filename(tmp_path: Path):
+    """Different daily ERP filenames for the same company share SQLite history and versions."""
+    store = PlanStore(tmp_path / "company.db")
+    ds = build_sample()
+    key_day1 = company_state_key(ds.settings.company)
+    key_day2 = company_state_key("  NORTHSTAR   Custom Signs & Graphics  ")
+    assert key_day1 == key_day2
+
+    res1 = run(ds)
+    v1 = store.publish_plan(key_day1, "Day 1 ERP (erp_2026-11-26.xlsx)", res1.summary(), res1.schedule)
+    assert store.latest_version_id(key_day2) == v1
+    assert len(store.list_versions(key_day2)) == 1
+
