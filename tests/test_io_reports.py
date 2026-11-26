@@ -7,7 +7,13 @@ from pathlib import Path
 from shopfloor.cli import main as cli_main
 from shopfloor.engine import run
 from shopfloor.io import load_files, load_path, template_bytes, workbook_bytes
-from shopfloor.reports import excel_report, pdf_schedule_pack, powerquery_workbook, tier_board_pdf
+from shopfloor.reports import (
+    dispatch_list_pdf,
+    excel_report,
+    pdf_schedule_pack,
+    powerquery_workbook,
+    tier_board_pdf,
+)
 from shopfloor.sample import build_sample
 
 
@@ -34,11 +40,13 @@ def test_excel_and_pdf_exports():
     pq = powerquery_workbook(res)
     p1 = pdf_schedule_pack(res)
     p2 = tier_board_pdf(res)
+    p3 = dispatch_list_pdf(res)
 
     assert xl[:2] == b"PK"
     assert pq[:2] == b"PK"
     assert p1.startswith(b"%PDF")
     assert p2.startswith(b"%PDF")
+    assert p3.startswith(b"%PDF")
 
 
 def test_cli_end_to_end(tmp_path: Path):

@@ -1,12 +1,21 @@
 # Changelog
 
+## [0.2.0] - 2026-11-26
+
+### Added & Upgraded (APS Production-Readiness Release)
+- **Honest Beyond-Horizon Overflow (`scheduler.py`)**: Unschedulable hours beyond the planning horizon are never dumped onto the last horizon day; overflowing jobs receive `schedule_status = "Beyond horizon"`, `scheduled_finish = NaT`, exact `unscheduled_hours`, and a Critical Horizon Overflow alert.
+- **Single-Job Parallel Machine Cap (`max_parallel`)**: Added `max_parallel` per routing operation (also bounded by `wc.machines` and `ceil(order_qty)`), preventing a `qty = 1` job from pooling multiple machines simultaneously.
+- **Routed Sub-Assembly Capacity Loading (`SUB-*`)**: Multi-level `Make` sub-assemblies (`SUB-CAB-ALU`, `SUB-STL-BASE`, `SUB-LED-TRAY`, `SUB-FACE-PC`, `SUB-CHAN-CAN`, `SUB-TOT-CHASS`, `SUB-WAY-BLADE`) generate netted sub-assembly work orders and finite-load onto shop work centres ahead of parent integration steps (`consume_at_seq`). Unrouted `Make` items fall back to explicit fixed offsets with a validation warning.
+- **100% Data-Driven Plant Parameters**: Moved all campaign setup rules (`campaign_mode`, `campaign_setup_factor`), subcontract constraints (`subcontract_lead_days`, `subcontract_max_hrs_week`), levelling rules (`levelling_*`), rebalancing assist factor, overtime trigger policy (`late_or_risk | priority_1_2 | any_queue`), and `frozen_days` into `work_centers` and `settings`.
+- **Per-Day Factory Calendar**: Supports `days_per_week` (`1..7`) per work centre, exact-date statutory holidays (`0%`), PM half-days, and Saturday `Overtime_Shift` windows.
+- **Accurate WIP & Completed Actuals**: Added `current_op_pct_complete` (`0..99%`) to deduct completed run hours (and zero setup) on active steps, and `actual_finish_date` for `Completed` orders.
+- **Realistic Subcontracting & Explicit Overtime Trigger**: Subcontracting obeys weekly vendor hour caps (`subcontract_max_hrs_week`), adds vendor turnaround `subcontract_lead_days`, and books full cash vendor rate (`subcontract_rate_hr`). Overtime only triggers on orders projected to breach `due_date - overtime_risk_buffer_days` by default (`late_or_risk`).
+- **SQLite Persistence, Published Plan Versions & Frozen Zone (`db.py`)**: Persists `actions`, `countermeasures`, and `overrides` across browser refreshes/users in `data/shopfloor_state.db`; supports publishing numbered plan versions (`v1`, `v2`...), locking the `frozen_days` horizon, manual job/WC pinning (`overrides`), and computing **Schedule Stability %** & **Start-Date Nervousness**.
+- **Printable Shift Dispatch List (`dispatch.py` & `dispatch_list_pdf`)**: Generates per-work-centre, per-shift (`Day` / `Afternoon` / `Night`) ordered run lists in UI, CSV, and printable landscape PDF sheets.
+- **Strict Validation, ERP Drop-Folder CLI & Auth Gate**: DFS circular BOM loop detection (`find_bom_cycles`), negative/zero quantity & duplicate seq checks, `shopfloor import-drop data/erp_drop` CLI command, and optional `SHOPFLOOR_APP_PASSWORD` sign-in protection.
+- **Deterministic APS Unit Tests (`test_deterministic_aps.py`)**: Hand-checked synthetic cases for exact finish dates, parallel machine caps, 6x horizon overflow stress test, sub-assembly capacity & stock netting, WIP percentages, holiday/Saturday calendars, subcontract caps/lead times, BOM cycles, and SQLite versioning.
+
 ## [0.1.0] - 2026-11-26
 
 ### Added
-- **Multi-level BOM & MRP Clear-to-Release engine** (`shopfloor.bom_mrp`): 3-level BOM explosion, Make sub-assembly stock netting, pegged customer PO priority, past-due PO arrival offset, long-lead parts radar, PO exception messages, and rush PO expediting.
-- **Finite-capacity production scheduler** (`shopfloor.scheduler`): working-day finite loading across multi-step routings, 4 dispatch rules (`Priority then Due Date`, `EDD`, `Critical Ratio`, `Setup / Colour Campaign`), staffing capacity scaling, targeted overtime, and overflow subcontracting.
-- **Interactive Levelling, Line Balancing & Trade-Off Advisor** (`shopfloor.levelling`): Heijunka slack-order levelling, colour/substrate campaign setup reduction, cross-trained operator shift rebalancing, 7-strategy trade-off matrix & cost-vs-OTD frontier, and per-order recovery prescriptions.
-- **Daily SQDCC Shop-Floor Operations** (`shopfloor.shopfloor_ops`): Tier 1/2 SQDCC board, intra-shift attainment & productivity, cumulative hourly output, 10-day trend, downtime Pareto, FPY & CAPAs, `28 × 8` competency matrix, ranked cross-training plan, and ERP transaction hygiene.
-- **Interactive Streamlit dashboard** (`app/streamlit_app.py`) with `app/requirements.txt` for Streamlit Community Cloud.
-- **Excel & PDF reporting** (`shopfloor.reports`): formatted multi-sheet Excel report, Power Query named-table workbook, landscape Schedule & Trade-Off Review Pack PDF, and 1-page Tier 2 SQDCC Huddle Board PDF.
-- **Windows automation, CI & privacy guardrails**: `install_windows.bat`, `run_planner.bat`, `push_to_github.bat`, `scripts/check_sensitive.py`, GitHub Actions CI, and `pytest` + `ruff` suites.
+- Initial release with multi-level BOM/MRP, finite scheduler, interactive load levelling, 7-option trade-off matrix, SQDCC board, Excel/PDF exports, and sample dataset.

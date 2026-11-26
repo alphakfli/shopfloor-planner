@@ -1,5 +1,5 @@
 cm_id,date,tier,wc_id,issue,root_cause,countermeasure,owner,due_date,status
-CM-01,2026-11-20,Delivery,WC-03,Welding queue > 42h delaying Pylon & Channel orders,Afternoon shift 1 welder short + unlevelled Week 2 jobs,Cross-assign OP-05 from CNC & defer slack order CO-2406,Production Supervisor,2026-11-25,In progress
+CM-01,2026-11-20,Delivery,WC-03,Welding queue delaying Pylon & Channel orders,Afternoon shift 1 welder short + unlevelled Week 1-2 jobs,Cross-assign OP-05 from CNC & defer slack orders,Production Supervisor,2026-11-25,In progress
 CM-02,2026-11-21,Quality,WC-05,Espresso vinyl dE colour shift on first 2m of roll,UV lamp warm-up profile mismatch,Lock 10-min warm-up checklist & batch Espresso jobs together,Print Lead,2026-11-26,Open
-CM-03,2026-11-22,Cost,WC-04,6 colour changeovers in 2 days burning 16+ booth hours,Jobs released in raw order entry sequence,Group Midnight Navy & Forest Green jobs into colour campaigns,Sr. Scheduler,2026-11-24,In progress
+CM-03,2026-11-22,Cost,WC-04,Repeated colour changeovers burning booth hours,Jobs released in raw order entry sequence,Group Midnight Navy & Forest Green jobs into colour campaigns,Sr. Scheduler,2026-11-24,In progress
 CM-04,2026-11-23,Safety,WC-04,Overhead conveyor hook latch wear spotted,Heavy pylon cabinets exceeding standard hook cycle life,Replace all 24 hooks with rated swivel shackles before Afternoon shift,Maintenance Lead,2026-11-24,Open

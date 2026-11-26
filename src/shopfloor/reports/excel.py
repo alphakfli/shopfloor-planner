@@ -19,6 +19,7 @@ WHITE_BOLD = Font(bold=True, color="FFFFFF")
 SECTION_FILL = PatternFill("solid", fgColor="EAEFF2")
 STATUS_FILL = {
     "Critical": PatternFill("solid", fgColor="FADBD8"),
+    "Beyond horizon": PatternFill("solid", fgColor="F5B7B1"),
     "Late": PatternFill("solid", fgColor="FADBD8"),
     "Red": PatternFill("solid", fgColor="FADBD8"),
     "Material delay": PatternFill("solid", fgColor="FADBD8"),

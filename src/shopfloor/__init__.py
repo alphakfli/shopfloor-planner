@@ -1,3 +1,3 @@
-"""ShopFloor Planner: production schedule planner for make-to-order manufacturing."""
+"""ShopFloor Planner: light-weight APS & shop-floor planner for make-to-order manufacturing."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

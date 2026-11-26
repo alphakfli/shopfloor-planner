@@ -1,4 +1,4 @@
-"""Interactive load levelling, line balancing, setup campaign grouping, and multi-option trade-off advisor."""
+"""Data-driven interactive load levelling, line balancing, campaign grouping, and trade-off advisor."""
 
 from __future__ import annotations
 
@@ -14,12 +14,12 @@ from shopfloor.scheduler import ScheduleConfig, ScheduleResult, compute_staffing
 
 @dataclass
 class LevellingResult:
-    line_balance: pd.DataFrame            # 4-week work-centre load vs capacity & balance index
-    rebalance_moves: pd.DataFrame         # Concrete cross-trained operator shift moves
-    levelling_candidates: pd.DataFrame    # Flexible orders with slack that can shift out of peak weeks
-    campaign_batches: pd.DataFrame        # Colour / product family setup-saving campaign opportunities
-    tradeoff_matrix: pd.DataFrame         # 7-strategy trade-off comparison (Cost vs OTD vs Peak Util vs Net Benefit)
-    order_prescriptions: pd.DataFrame     # Per-late-order root cause & lowest-cost recovery prescription
+    line_balance: pd.DataFrame
+    rebalance_moves: pd.DataFrame
+    levelling_candidates: pd.DataFrame
+    campaign_batches: pd.DataFrame
+    tradeoff_matrix: pd.DataFrame
+    order_prescriptions: pd.DataFrame
     balance_efficiency_pct: float = 0.0
     best_zero_cost_option: str = ""
     best_roi_option: str = ""
@@ -32,8 +32,10 @@ def analyze_levelling_and_tradeoffs(
     cur_sched: ScheduleResult,
     s: Settings,
     supplier_delay: dict[str, int] | None = None,
+    respect_frozen_zone: bool = True,
+    frozen_plan_ops: pd.DataFrame | None = None,
 ) -> LevellingResult:
-    # 1. 4-Week Tactical Line Balance across Work Centres (using active scenario cur_sched)
+    # 1. 4-Week Tactical Line Balance across Work Centres
     wk = cur_sched.weekly_wc_load
     if not wk.empty:
         first4_weeks = sorted(wk["week_start"].unique())[:4]
@@ -57,7 +59,6 @@ def analyze_levelling_and_tradeoffs(
             "Bottleneck / Overloaded",
             np.where(lb["avg_util_pct"] < 55.0, "Under-loaded (Donor pool)", "Balanced"),
         )
-        # Preserve WC order
         wc_order = {w: i for i, w in enumerate(data.work_centers["wc_id"])}
         lb = lb.assign(_o=lb["wc_id"].map(wc_order).fillna(99)).sort_values("_o").drop(columns="_o").reset_index(drop=True)
         peak_u = float(lb["avg_util_pct"].max()) if len(lb) else 0.0
@@ -68,14 +69,26 @@ def analyze_levelling_and_tradeoffs(
 
     _, moves_df = compute_staffing_and_rebalance(data)
 
-    # 2. Load Levelling Candidates (from base_sched so user always sees which orders have slack to level)
+    # 2. Data-driven Load Levelling Candidates (reads Settings.levelling_*)
     b_ords = base_sched.orders
     act_base = b_ords[b_ords["status"] != COMPLETED_STATUS].copy() if not b_ords.empty else pd.DataFrame()
     lev_rows: list[dict] = []
     if not act_base.empty:
-        cands = act_base[(act_base["priority"] >= 3) & (act_base["slack_days"] >= 6) & (act_base["status"] != "In progress")]
+        min_cal_slack = int(round(s.levelling_min_slack_days * 7.0 / 5.0))
+        cands = act_base[
+            (act_base["priority"] >= int(s.levelling_min_priority))
+            & (act_base["slack_days"] >= min_cal_slack)
+            & (act_base["status"] != "In progress")
+            & (~act_base["pinned"])
+            & (~act_base["frozen"])
+        ]
         for c in cands.sort_values("slack_days", ascending=False).itertuples():
-            rec_defer = min(10, max(3, int((c.slack_days - 5) * 0.6)))
+            raw_wd = c.slack_days * (5.0 / 7.0)
+            defer_wd = min(
+                int(s.levelling_max_defer_days),
+                max(1, int((raw_wd - float(s.levelling_safety_buffer_days)) * float(s.levelling_defer_fraction))),
+            )
+            rec_defer = int(round(defer_wd * 7.0 / 5.0))
             lev_rows.append(
                 dict(
                     order_id=c.order_id,
@@ -88,7 +101,7 @@ def analyze_levelling_and_tradeoffs(
                     current_slack_days=int(c.slack_days),
                     suggested_defer_days=rec_defer,
                     hours_shifted=float(c.total_hours),
-                    benefit="Frees Week 1-2 Fabrication, Coating & Print capacity for Priority 1-2 rush orders",
+                    benefit=f"Frees early bottleneck capacity for Priority <{s.levelling_min_priority} orders",
                 )
             )
     lev_df = pd.DataFrame(
@@ -100,26 +113,42 @@ def analyze_levelling_and_tradeoffs(
         ],
     )
 
-    # 3. Colour / Product Campaign Batching Opportunities
+    # 3. Data-driven Campaign Batching Opportunities (reads work_centers.campaign_mode & campaign_setup_factor!)
+    camp_wcs = data.work_centers[
+        (data.work_centers["campaign_mode"].str.lower() != "none")
+        & (data.work_centers["campaign_setup_factor"] < 0.999)
+    ]
+    camp_wc_factors = dict(zip(camp_wcs["wc_id"], camp_wcs["campaign_setup_factor"], strict=False))
+    camp_wc_labels = ", ".join(f"{r.wc_id} {r.name}" for r in camp_wcs.itertuples())
+
+    bom_make_subs: dict[str, list[str]] = {}
+    items_type = dict(zip(data.items["item_id"], data.items["item_type"], strict=False))
+    for b in data.bom.itertuples():
+        if items_type.get(b.component_item) == "Make":
+            bom_make_subs.setdefault(b.parent_item, []).append(b.component_item)
+
     camp_rows: list[dict] = []
     open_raw = data.orders[data.orders["status"] != COMPLETED_STATUS]
-    if not open_raw.empty:
+    if not open_raw.empty and camp_wc_factors:
         for cgrp, grp in open_raw.groupby("colour_group"):
             if len(grp) < 2:
                 continue
-            # Estimate setup hours at WC-04 and WC-05 across these orders
             unbatched_setup = 0.0
-            for o in grp.itertuples():
-                rt = data.routings[
-                    (data.routings["product_family"] == o.product_family)
-                    & (data.routings["wc_id"].isin(["WC-04", "WC-05", "WC-02"]))
-                    & (data.routings["seq"] >= int(o.from_seq))
-                ]
-                unbatched_setup += float(rt["setup_hours"].sum())
-            # First job pays full setup, subsequent jobs save 65%
+            weighted_save = 0.0
             n_jobs = len(grp)
-            saved = round(unbatched_setup * ((n_jobs - 1) / n_jobs) * 0.65, 1)
-            if saved >= 1.5:
+            for o in grp.itertuples():
+                fams_used = [o.product_family, *bom_make_subs.get(o.item_id, [])]
+                rt = data.routings[
+                    (data.routings["product_family"].isin(fams_used))
+                    & (data.routings["wc_id"].isin(camp_wc_factors))
+                ]
+                for r in rt.itertuples():
+                    sh = float(r.setup_hours)
+                    fac = float(camp_wc_factors[r.wc_id])
+                    unbatched_setup += sh
+                    weighted_save += sh * ((n_jobs - 1) / n_jobs) * (1.0 - fac)
+            saved = round(weighted_save, 1)
+            if saved >= 1.0:
                 camp_rows.append(
                     dict(
                         colour_campaign=cgrp,
@@ -128,7 +157,7 @@ def analyze_levelling_and_tradeoffs(
                         unbatched_setup_hrs=round(unbatched_setup, 1),
                         campaign_setup_hrs=round(unbatched_setup - saved, 1),
                         hours_saved=saved,
-                        affected_work_centers="WC-04 Powder Booth, WC-05 UV Print, WC-02 CNC",
+                        affected_work_centers=camp_wc_labels,
                     )
                 )
     camp_df = pd.DataFrame(
@@ -141,32 +170,35 @@ def analyze_levelling_and_tradeoffs(
     if not camp_df.empty:
         camp_df = camp_df.sort_values("hours_saved", ascending=False).reset_index(drop=True)
 
-    # 4. Multi-Option Trade-Off Simulator (7 Strategies)
+    # 4. Multi-Option Trade-Off Simulator (7 Strategies, dynamic descriptions, no hard-coded WC IDs)
+    rebal_targets = ", ".join(sorted(set(moves_df["to_wc"]))) if not moves_df.empty else "bottleneck cells"
     exp_mrp = run_mrp(data, s, supplier_delay=supplier_delay, expedite_pos=True)
+    fz_kw = dict(respect_frozen_zone=respect_frozen_zone, frozen_plan_ops=frozen_plan_ops)
+
     strategies: list[tuple[str, bool, ScheduleConfig, str]] = [
         (
             "0. Base Schedule (As-Is)",
             False,
-            ScheduleConfig(dispatch_rule="Priority then Due Date"),
+            ScheduleConfig(dispatch_rule="Priority then Due Date", **fz_kw),
             "Current unlevelled baseline",
         ),
         (
             "1. Level Slack Jobs ($0)",
             False,
-            ScheduleConfig(dispatch_rule="Priority then Due Date", level_load=True),
-            "Defer Priority 3+ high-slack jobs out of Weeks 1-2",
+            ScheduleConfig(dispatch_rule="Priority then Due Date", level_load=True, **fz_kw),
+            f"Defer Priority >={s.levelling_min_priority} high-slack jobs out of peak weeks",
         ),
         (
             "2. Campaign Colour Batching ($0)",
             False,
-            ScheduleConfig(dispatch_rule="Setup / Colour Campaign", batch_setups=True),
-            "Sequence matching colour & substrate families together",
+            ScheduleConfig(dispatch_rule="Setup / Colour Campaign", batch_setups=True, **fz_kw),
+            "Sequence matching campaign families consecutively",
         ),
         (
             "3. Rebalance Cross-Trained Crew ($0)",
             False,
-            ScheduleConfig(dispatch_rule="Priority then Due Date", rebalance_operators=True),
-            "Transfer certified cross-trained operators to WC-03 / WC-06",
+            ScheduleConfig(dispatch_rule="Priority then Due Date", rebalance_operators=True, **fz_kw),
+            f"Transfer certified Level 3+ operators to {rebal_targets}",
         ),
         (
             "4. Combined Lean Levers ($0)",
@@ -176,6 +208,7 @@ def analyze_levelling_and_tradeoffs(
                 level_load=True,
                 batch_setups=True,
                 rebalance_operators=True,
+                **fz_kw,
             ),
             "Level + Campaign Batch + Crew Rebalance at zero cash outlay",
         ),
@@ -188,8 +221,9 @@ def analyze_levelling_and_tradeoffs(
                 batch_setups=True,
                 rebalance_operators=True,
                 overtime_cap_pct=60.0,
+                **fz_kw,
             ),
-            "Add up to 60% bottleneck overtime where Lean levers still queue",
+            f"Unlock 60% bottleneck overtime ({s.overtime_trigger} trigger)",
         ),
         (
             "6. Full Recovery (Lean + Expedite + OT/Sub)",
@@ -199,10 +233,11 @@ def analyze_levelling_and_tradeoffs(
                 level_load=True,
                 batch_setups=True,
                 rebalance_operators=True,
-                overtime_cap_pct=75.0,
+                overtime_cap_pct=85.0,
                 subcontract_overflow=True,
+                **fz_kw,
             ),
-            "Expedite gating long-lead POs + targeted OT & overflow subcontract",
+            "Expedite gating POs + targeted OT & capped vendor subcontracting",
         ),
     ]
 
@@ -223,6 +258,7 @@ def analyze_levelling_and_tradeoffs(
                 lever_summary=summary,
                 otd_pct=float(k["otd_pct"]),
                 late_orders=int(k["orders_late"]),
+                beyond_horizon=int(k.get("orders_beyond_horizon", 0)),
                 late_days=int(k["total_late_days"]),
                 peak_util_pct=float(k["peak_util_pct"]),
                 setup_hours=float(k["total_setup_hours"]),
@@ -262,31 +298,43 @@ def analyze_levelling_and_tradeoffs(
                 verdicts.append("Single-lever step")
         tm_df["recommendation_tag"] = verdicts
 
-    # 5. Per-Order Trade-Off Prescriptions for Late or Tight Orders
+    # 5. Per-Order Trade-Off Prescriptions (data-driven bottleneck references)
+    wc_ot_rates = dict(zip(data.work_centers["wc_id"], data.work_centers["ot_hourly_rate"], strict=False))
+    default_bneck = str(base_sched.kpis.get("peak_bottleneck", "bottleneck WC")).split(" ")[0]
     pres_rows: list[dict] = []
     if not act_base.empty:
-        risky = act_base[act_base["schedule_status"].isin(["Late", "At risk (<=2d buffer)"])].sort_values(
+        risky = act_base[act_base["schedule_status"].isin(["Beyond horizon", "Late", "At risk (<=2d buffer)"])].sort_values(
             ["variance_days", "priority"], ascending=[False, True]
         )
         po_exp = base_mrp.po_exceptions
         for r in risky.itertuples():
-            # Determine primary constraint
-            if r.ctb_status == "Design hold":
+            if r.schedule_status == "Beyond horizon":
+                root = f"Capacity exceeded across {s.horizon_weeks}-wk horizon ({r.unscheduled_hours:.1f}h unscheduled)"
+                primary = "Extend horizon, offload overflow to subcontract vendor, or renegotiate delivery tranche"
+                alt = "Unlock weekend/shift overtime on primary bottleneck work centres"
+                est_cost = 0.0
+            elif r.ctb_status == "Design hold":
                 root = f"Design/proof hold ({r.gating_factor})"
-                primary = "Escalate customer artwork/engineering proof sign-off within 24h ($0)"
-                alt = "Pre-kit stocked aluminum & hardware so Laser starts same day sign-off arrives"
+                primary = f"Escalate customer artwork/CAD sign-off within 24h ({s.currency}0)"
+                alt = "Pre-kit stocked raw material so cutting starts same day sign-off clears"
                 est_cost = 0.0
             elif r.ctb_status == "Material delay":
                 pegged = po_exp[po_exp["pegged_order_id"] == r.order_id] if not po_exp.empty else pd.DataFrame()
-                exp_fee = float(pegged["expedite_cost"].sum()) if not pegged.empty else 850.0
+                exp_fee = float(pegged["expedite_cost"].sum()) if not pegged.empty else 0.0
                 root = f"Long-lead material gate ({r.gating_factor})"
-                primary = f"Expedite gating PO via air/rush slot (~${exp_fee:,.0f}) vs ${r.penalty_exposure:,.0f} late exposure"
-                alt = "Request partial split-shipment from supplier to start chassis assembly early"
+                primary = (
+                    f"Expedite gating PO (~{s.currency}{exp_fee:,.0f}) vs {s.currency}{r.penalty_exposure:,.0f} late exposure"
+                    if exp_fee > 0
+                    else "Expedite supplier delivery or request split-shipment of initial batch"
+                )
+                alt = "Run unaffected sub-assemblies ahead so final assembly starts upon receipt"
                 est_cost = exp_fee
             else:
-                root = f"Shop capacity queue at {r.bottleneck_wc or 'Fabrication/Print'}"
-                primary = "Level Priority 3 slack jobs + rebalance cross-trained operator ($0)"
-                alt = f"Authorize 6-10h targeted overtime on {r.bottleneck_wc.split(' ')[0] or 'WC-03'} (~$700-$1,100)"
+                bwc = r.bottleneck_wc.split(" ")[0] if (r.bottleneck_wc and r.bottleneck_wc != "None") else default_bneck
+                ot_est = round(8.0 * float(wc_ot_rates.get(bwc, 95.0)), 0)
+                root = f"Shop capacity queue at {r.bottleneck_wc if r.bottleneck_wc != 'None' else bwc}"
+                primary = f"Level Priority >={s.levelling_min_priority} slack jobs + rebalance cross-trained crew ({s.currency}0)"
+                alt = f"Authorize ~8h targeted overtime on {bwc} (~{s.currency}{ot_est:,.0f})"
                 est_cost = 0.0
 
             pres_rows.append(

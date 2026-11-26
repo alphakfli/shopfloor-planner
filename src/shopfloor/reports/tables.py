@@ -11,7 +11,9 @@ def output_tables(r: PlanResult) -> dict[str, pd.DataFrame]:
     return {
         "alerts": r.alerts,
         "master_schedule": r.schedule.orders,
+        "shift_dispatch_list": r.dispatch_list,
         "routing_operations": r.schedule.operations,
+        "sub_work_orders": r.mrp.sub_work_orders,
         "weekly_wc_load": r.schedule.weekly_wc_load,
         "tradeoff_matrix": r.levelling.tradeoff_matrix,
         "order_prescriptions": r.levelling.order_prescriptions,

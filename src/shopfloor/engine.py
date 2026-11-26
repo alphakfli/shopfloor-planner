@@ -1,4 +1,4 @@
-"""Master planning scenario orchestrator."""
+"""Master APS planning scenario orchestrator."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import pandas as pd
 
 from shopfloor.alerts import build_alerts
 from shopfloor.bom_mrp import MRPResult, run_mrp
+from shopfloor.dispatch import build_dispatch_list
 from shopfloor.levelling import LevellingResult, analyze_levelling_and_tradeoffs
 from shopfloor.models import Dataset, Settings
 from shopfloor.scheduler import ScheduleConfig, ScheduleResult, run_schedule
@@ -22,10 +23,14 @@ class Scenario:
     batch_setups: bool = False
     rebalance_operators: bool = False
     overtime_cap_pct: float = 0.0
+    overtime_trigger: str | None = None
     subcontract_overflow: bool = False
     expedite_pos: bool = False
+    respect_frozen_zone: bool = True
+    frozen_plan_ops: pd.DataFrame | None = None
     supplier_delay: dict[str, int] = field(default_factory=dict)
     past_due_arrival_days: int | None = None
+    dispatch_horizon_days: int = 10
 
 
 @dataclass
@@ -34,6 +39,7 @@ class PlanResult:
     scenario: Scenario
     mrp: MRPResult
     schedule: ScheduleResult
+    dispatch_list: pd.DataFrame
     levelling: LevellingResult
     shop_ops: ShopOpsResult
     alerts: pd.DataFrame
@@ -55,6 +61,8 @@ class PlanResult:
             orders_ready=ready_cnt,
             orders_on_time=int(sk.get("orders_on_time", 0)),
             orders_late=int(sk.get("orders_late", 0)),
+            orders_beyond_horizon=int(sk.get("orders_beyond_horizon", 0)),
+            unscheduled_hours=float(sk.get("unscheduled_hours", 0.0)),
             otd_pct=float(sk.get("otd_pct", 100.0)),
             total_late_days=int(sk.get("total_late_days", 0)),
             revenue_at_risk=float(sk.get("revenue_at_risk", 0.0)),
@@ -87,12 +95,21 @@ def run(data: Dataset, scenario: Scenario | None = None) -> PlanResult:
     s = Settings(**vars(data.settings))
     if scen.past_due_arrival_days is not None:
         s.past_due_arrival_days = int(scen.past_due_arrival_days)
+    if scen.overtime_trigger is not None:
+        s.overtime_trigger = scen.overtime_trigger
 
-    # Baseline MRP & Schedule (for trade-off comparison reference)
     base_mrp = run_mrp(data, s, supplier_delay=scen.supplier_delay, expedite_pos=False)
-    base_sched = run_schedule(data, base_mrp, s, ScheduleConfig(dispatch_rule="Priority then Due Date"))
+    base_sched = run_schedule(
+        data,
+        base_mrp,
+        s,
+        ScheduleConfig(
+            dispatch_rule="Priority then Due Date",
+            respect_frozen_zone=scen.respect_frozen_zone,
+            frozen_plan_ops=scen.frozen_plan_ops,
+        ),
+    )
 
-    # Active scenario MRP & Schedule
     mrp = (
         run_mrp(data, s, supplier_delay=scen.supplier_delay, expedite_pos=True)
         if scen.expedite_pos
@@ -104,10 +121,23 @@ def run(data: Dataset, scenario: Scenario | None = None) -> PlanResult:
         batch_setups=scen.batch_setups,
         rebalance_operators=scen.rebalance_operators,
         overtime_cap_pct=scen.overtime_cap_pct,
+        overtime_trigger=s.overtime_trigger,
         subcontract_overflow=scen.subcontract_overflow,
+        respect_frozen_zone=scen.respect_frozen_zone,
+        frozen_plan_ops=scen.frozen_plan_ops,
     )
     sched = run_schedule(data, mrp, s, scfg)
-    lev = analyze_levelling_and_tradeoffs(data, base_mrp, base_sched, sched, s, supplier_delay=scen.supplier_delay)
+    dispatch_df = build_dispatch_list(data, mrp, sched, s, horizon_days=scen.dispatch_horizon_days)
+    lev = analyze_levelling_and_tradeoffs(
+        data,
+        base_mrp,
+        base_sched,
+        sched,
+        s,
+        supplier_delay=scen.supplier_delay,
+        respect_frozen_zone=scen.respect_frozen_zone,
+        frozen_plan_ops=scen.frozen_plan_ops,
+    )
     ops = run_shop_ops(data, s)
     alerts = build_alerts(data, mrp, sched, lev, ops, s)
 
@@ -116,6 +146,7 @@ def run(data: Dataset, scenario: Scenario | None = None) -> PlanResult:
         scenario=scen,
         mrp=mrp,
         schedule=sched,
+        dispatch_list=dispatch_df,
         levelling=lev,
         shop_ops=ops,
         alerts=alerts,

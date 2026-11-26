@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shopfloor-planner"
-version = "0.1.0"
+version = "0.2.0"
 description = "Open-source production schedule planner for make-to-order manufacturing: multi-level BOM clear-to-release, finite-capacity scheduling, interactive load levelling, line balancing, trade-off advisor, and daily SQDCC shop-floor management."
 readme = "README.md"
 license = { text = "MIT" }

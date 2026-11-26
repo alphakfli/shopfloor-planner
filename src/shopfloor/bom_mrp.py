@@ -1,4 +1,4 @@
-"""Multi-level BOM explosion, sub-assembly stock netting, PO pegging, and Clear-to-Release analysis."""
+"""Multi-level BOM explosion, sub-assembly work-order generation, stock netting, and PO pegging."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from datetime import date, timedelta
 
 import pandas as pd
 
-from shopfloor.models import COMPLETED_STATUS, Dataset, Settings
+from shopfloor.models import COMPLETED_STATUS, Dataset, Settings, find_bom_cycles
 
 
 @dataclass
@@ -37,6 +37,8 @@ class SupplyLot:
 class MRPResult:
     order_readiness: pd.DataFrame
     requirements: pd.DataFrame
+    sub_work_orders: pd.DataFrame       # Child Make sub-assemblies requiring shop-floor build
+    step_material_gates: dict[tuple[str, int], date]  # (order_id, consume_at_seq) -> ready_date
     shortages: pd.DataFrame
     po_exceptions: pd.DataFrame
     long_lead_radar: pd.DataFrame
@@ -52,23 +54,30 @@ def _to_date(val, fallback: date | None = None) -> date | None:
 
 
 def rolled_material_cost(data: Dataset) -> dict[str, float]:
-    """Roll up standard material cost per unit across multi-level BOMs."""
+    """Roll up standard material cost per unit across multi-level BOMs; raises ValueError on BOM cycles."""
+    cycles = find_bom_cycles(data.bom)
+    if cycles:
+        raise ValueError(f"Circular BOM loop detected: {' -> '.join(cycles[0])}")
+
     children: dict[str, list[tuple[str, float, float]]] = {}
     for r in data.bom.itertuples():
         children.setdefault(r.parent_item, []).append((r.component_item, float(r.qty_per), float(r.scrap_pct)))
     std = dict(zip(data.items["item_id"], data.items["std_cost"], strict=False))
     itype = dict(zip(data.items["item_id"], data.items["item_type"], strict=False))
     memo: dict[str, float] = {}
+    visiting: list[str] = []
 
-    def calc(item_id: str, depth: int = 0) -> float:
+    def calc(item_id: str) -> float:
         if item_id in memo:
             return memo[item_id]
-        if depth > 15:
-            return float(std.get(item_id, 0.0))
+        if item_id in visiting:
+            raise ValueError(f"Circular BOM loop detected: {' -> '.join([*visiting, item_id])}")
+        visiting.append(item_id)
         if item_id in children and itype.get(item_id, "Buy") == "Make":
-            val = sum(q * (1.0 + sc / 100.0) * calc(c, depth + 1) for c, q, sc in children[item_id])
+            val = sum(q * (1.0 + sc / 100.0) * calc(c) for c, q, sc in children[item_id])
         else:
             val = float(std.get(item_id, 0.0))
+        visiting.pop()
         memo[item_id] = val
         return val
 
@@ -151,16 +160,17 @@ def run_mrp(
     items_idx = data.items.set_index("item_id")
     sup_names = data.supplier_names()
     mat_costs = rolled_material_cost(data)
+    routed_families = set(data.routings["product_family"]) if not data.routings.empty else set()
 
-    children: dict[str, list[tuple[str, float, float]]] = {}
+    children: dict[str, list[tuple[str, float, float, int]]] = {}
     for r in data.bom.itertuples():
-        children.setdefault(r.parent_item, []).append((r.component_item, float(r.qty_per), float(r.scrap_pct)))
+        c_seq = int(getattr(r, "consume_at_seq", 10) or 10)
+        children.setdefault(r.parent_item, []).append((r.component_item, float(r.qty_per), float(r.scrap_pct), c_seq))
 
     lots = build_supply_lots(data, s, supplier_delay=supplier_delay, expedite_pos=expedite_pos)
     lot_first_need: dict[str, date] = {}
     used_expedite_lots: set[str] = set()
 
-    # Sort orders for material allocation: In progress first, then Released, then Priority & Planned release / Due date
     ords = data.orders.copy()
     status_rank = {"In progress": 0, "Released": 1, "Open": 2, COMPLETED_STATUS: 9}
     ords["_srank"] = ords["status"].map(status_rank).fillna(3)
@@ -169,11 +179,12 @@ def run_mrp(
     ords = ords.sort_values(["_srank", "priority", "_rel", "_due", "order_id"])
 
     req_rows: list[dict] = []
+    sub_wo_rows: list[dict] = []
+    step_gates: dict[tuple[str, int], date] = {}
     short_rows: list[dict] = []
     ord_rows: list[dict] = []
 
     def allocate_buy(item_id: str, order_id: str, qty_needed: float, need_dt: date) -> tuple[float, float, float, date, str]:
-        """Return (covered_stock, covered_po, short_qty, ready_date, gating_source)."""
         rem = qty_needed
         cov_stk = 0.0
         cov_po = 0.0
@@ -181,7 +192,6 @@ def run_mrp(
         gating_src = "In stock"
         item_lots = lots.get(item_id, [])
 
-        # Two passes: pegged to this order first, then free stock / unpegged POs
         for pegged_pass in (True, False):
             for lt in item_lots:
                 if rem <= 1e-9:
@@ -226,8 +236,8 @@ def run_mrp(
         gross_qty: float,
         need_dt: date,
         level: int,
+        top_consume_seq: int,
     ) -> tuple[date, str, int]:
-        """Explode item_id and return (ready_date, gating_item_label, shortage_count)."""
         if item_id not in items_idx.index:
             return s.as_of_date, "", 0
         it = items_idx.loc[item_id]
@@ -235,8 +245,7 @@ def run_mrp(
         desc = str(it["description"])
         lt_days = int(it["lead_time_days"])
 
-        if itype == "Make" and item_id in children:
-            # Net sub-assembly stock first (if level > 0)
+        if itype == "Make":
             cov_stk = 0.0
             net_qty = gross_qty
             if level > 0:
@@ -252,17 +261,44 @@ def run_mrp(
             gating_lbl = "Sub-assembly stock" if net_qty <= 1e-9 else "Ready now"
             short_cnt = 0
 
-            if net_qty > 1e-9:
-                for comp_id, qty_per, scrap_pct in children[item_id]:
+            if net_qty > 1e-9 and item_id in children:
+                for comp_id, qty_per, scrap_pct, c_seq in children[item_id]:
                     c_gross = round(net_qty * qty_per * (1.0 + scrap_pct / 100.0), 3)
-                    c_ready, c_gate, c_shorts = explode(order_id, item_id, comp_id, c_gross, child_need, level + 1)
+                    eff_seq = c_seq if level == 0 else top_consume_seq
+                    c_ready, c_gate, c_shorts = explode(order_id, item_id, comp_id, c_gross, child_need, level + 1, eff_seq)
                     short_cnt += c_shorts
+                    if level == 0:
+                        prev_g = step_gates.get((order_id, c_seq), s.as_of_date)
+                        if c_ready > prev_g:
+                            step_gates[(order_id, c_seq)] = c_ready
                     if c_ready > max_child_ready:
                         max_child_ready = c_ready
                         gating_lbl = c_gate
 
-            assy_ready = max_child_ready + (timedelta(days=lt_days) if (level > 0 and net_qty > 1e-9 and max_child_ready > s.as_of_date) else timedelta(0))
+            has_rt = item_id in routed_families
+            # If sub-assembly is routed on the shop floor, scheduler loads its exact capacity;
+            # if unrouted, apply fixed lead_time_days offset explicitly!
+            assy_ready = (
+                max_child_ready
+                if (level == 0 or net_qty <= 1e-9 or has_rt)
+                else (max_child_ready + timedelta(days=lt_days))
+            )
             if level > 0:
+                if net_qty > 1e-9:
+                    sub_wo_rows.append(
+                        dict(
+                            sub_wo_id=f"{order_id}:{item_id}",
+                            order_id=order_id,
+                            sub_item_id=item_id,
+                            description=desc,
+                            net_qty=round(net_qty, 3),
+                            consume_at_seq=int(top_consume_seq),
+                            has_routing=has_rt,
+                            material_ready_date=pd.Timestamp(max_child_ready),
+                            fixed_lt_days=lt_days,
+                            scheduling_mode="Finite shop routing" if has_rt else f"Fixed {lt_days}d offset (unrouted)",
+                        )
+                    )
                 req_rows.append(
                     dict(
                         order_id=order_id,
@@ -277,7 +313,11 @@ def run_mrp(
                         short_qty=0.0,
                         need_date=pd.Timestamp(need_dt),
                         ready_date=pd.Timestamp(assy_ready),
-                        status="In stock" if net_qty <= 1e-9 else ("Delayed" if assy_ready > need_dt else "Ready"),
+                        status=(
+                            "In stock"
+                            if net_qty <= 1e-9
+                            else ("Shop routed" if has_rt else f"Fixed {lt_days}d offset")
+                        ),
                         gating_source=gating_lbl,
                     )
                 )
@@ -337,32 +377,7 @@ def run_mrp(
         due_dt = _to_date(o.due_date, s.as_of_date + timedelta(days=30)) or (s.as_of_date + timedelta(days=30))
         unit_mat = mat_costs.get(o.item_id, 0.0)
 
-        if o.status == COMPLETED_STATUS:
-            ord_rows.append(
-                dict(
-                    order_id=o.order_id,
-                    customer=o.customer,
-                    project_name=o.project_name,
-                    item_id=o.item_id,
-                    product_family=o.product_family,
-                    qty=float(o.qty),
-                    status=o.status,
-                    design_approved=bool(o.design_approved),
-                    design_ready_date=pd.Timestamp(des_dt),
-                    planned_release_date=pd.Timestamp(rel_dt),
-                    material_ready_date=pd.Timestamp(s.as_of_date),
-                    release_gate_date=pd.Timestamp(s.as_of_date),
-                    due_date=pd.Timestamp(due_dt),
-                    ctb_status="Completed",
-                    gating_factor="Completed",
-                    shortage_lines=0,
-                    material_cost=round(unit_mat * float(o.qty), 2),
-                )
-            )
-            continue
-
-        if o.status == "In progress":
-            # Already released and running on the floor
+        if o.status in (COMPLETED_STATUS, "In progress"):
             ord_rows.append(
                 dict(
                     order_id=o.order_id,
@@ -378,15 +393,15 @@ def run_mrp(
                     material_ready_date=pd.Timestamp(s.as_of_date),
                     release_gate_date=pd.Timestamp(s.as_of_date),
                     due_date=pd.Timestamp(due_dt),
-                    ctb_status="In progress",
-                    gating_factor="On shop floor",
+                    ctb_status="Completed" if o.status == COMPLETED_STATUS else "In progress",
+                    gating_factor="Completed" if o.status == COMPLETED_STATUS else "On shop floor",
                     shortage_lines=0,
                     material_cost=round(unit_mat * float(o.qty), 2),
                 )
             )
             continue
 
-        mat_ready, gate_lbl, scnt = explode(o.order_id, "", o.item_id, float(o.qty), max(rel_dt, s.as_of_date), 0)
+        mat_ready, gate_lbl, scnt = explode(o.order_id, "", o.item_id, float(o.qty), max(rel_dt, s.as_of_date), 0, 10)
         eff_des = max(s.as_of_date, des_dt) if not bool(o.design_approved) else s.as_of_date
         gate_dt = max(s.as_of_date, mat_ready, eff_des)
 
@@ -429,7 +444,6 @@ def run_mrp(
             )
         )
 
-    # PO Exception Messages (Expedite / Past due / Push out / Excess)
     po_rows: list[dict] = []
     exp_cost_total = 0.0
     exp_cnt = 0
@@ -476,7 +490,6 @@ def run_mrp(
                 )
             )
 
-    # Long-lead parts radar
     req_df = pd.DataFrame(req_rows)
     ll_items = data.items[data.items["long_lead"]].copy()
     ll_rows: list[dict] = []
@@ -514,7 +527,6 @@ def run_mrp(
             )
         )
 
-    # Supplier summary scorecard
     po_df = pd.DataFrame(po_rows)
     sup_rows: list[dict] = []
     short_df = pd.DataFrame(short_rows)
@@ -545,11 +557,15 @@ def run_mrp(
 
     order_readiness = pd.DataFrame(ord_rows)
     if not order_readiness.empty:
-        # Preserve original order sequence from data.orders
-        order_readiness = (
-            data.orders[["order_id"]]
-            .merge(order_readiness, on="order_id", how="left")
-        )
+        order_readiness = data.orders[["order_id"]].merge(order_readiness, on="order_id", how="left")
+
+    sub_wo_df = pd.DataFrame(
+        sub_wo_rows,
+        columns=[
+            "sub_wo_id", "order_id", "sub_item_id", "description", "net_qty",
+            "consume_at_seq", "has_routing", "material_ready_date", "fixed_lt_days", "scheduling_mode",
+        ],
+    )
 
     return MRPResult(
         order_readiness=order_readiness,
@@ -557,6 +573,8 @@ def run_mrp(
             columns=["order_id", "level", "parent_item", "item_id", "description", "item_type", "gross_qty",
                      "covered_stock", "covered_po", "short_qty", "need_date", "ready_date", "status", "gating_source"]
         ),
+        sub_work_orders=sub_wo_df,
+        step_material_gates=step_gates,
         shortages=short_df if not short_df.empty else pd.DataFrame(
             columns=["order_id", "item_id", "description", "long_lead", "supplier_id", "supplier_name",
                      "gross_qty", "covered_stock", "covered_po", "short_qty", "need_date", "ready_date",

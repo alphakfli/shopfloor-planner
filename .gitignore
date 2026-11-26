@@ -15,3 +15,10 @@ output/
 site/
 samples/output/
 .sensitive-words
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/erp_drop/*
+!data/erp_drop/.gitkeep
+Claude outputs/
+

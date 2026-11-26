@@ -4,24 +4,24 @@ FG-CHAN-SET,Halo-Lit LED Channel Letter Storefront Set,Make,SET,4,2450.0,0.0,0.0
 FG-TOTEM-55,55-in Outdoor Interactive Digital Totem,Make,EA,5,7900.0,0.0,0.0,False,,0.0,0
 FG-ROLL-KIT,Retail Campaign Large-Format Print & Frame Kit,Make,KIT,3,780.0,0.0,0.0,False,,0.0,0
 FG-WAY-PKG,Architectural Modular Wayfinding Sign Package,Make,SET,4,1650.0,0.0,0.0,False,,0.0,0
-SUB-CAB-ALU,Welded Extruded Aluminum Sign Cabinet,Make,EA,3,1450.0,2.0,0.0,False,,0.0,0
+SUB-CAB-ALU,Welded Extruded Aluminum Sign Cabinet,Make,EA,3,1450.0,1.0,0.0,False,,0.0,0
 SUB-STL-BASE,Structural Steel Anchor Column & Baseplate,Make,EA,3,1280.0,1.0,0.0,False,,0.0,0
-SUB-LED-TRAY,Pre-Wired High-Output LED Light Tray,Make,EA,2,820.0,4.0,2.0,False,,0.0,0
-SUB-FACE-PC,UV-Printed Polycarbonate Sign Face Pair,Make,SET,2,640.0,2.0,0.0,False,,0.0,0
+SUB-LED-TRAY,Pre-Wired High-Output LED Light Tray,Make,EA,2,820.0,2.0,2.0,False,,0.0,0
+SUB-FACE-PC,UV-Printed Polycarbonate Sign Face Pair,Make,SET,2,640.0,1.0,0.0,False,,0.0,0
 SUB-CHAN-CAN,CNC-Routed & Formed Aluminum Letter Cans,Make,SET,2,790.0,1.0,0.0,False,,0.0,0
 SUB-TOT-CHASS,Weatherproof IP65 Totem Enclosure Chassis,Make,EA,3,1720.0,1.0,0.0,False,,0.0,0
-SUB-WAY-BLADE,Powder-Coated Wayfinding Extrusion Blades,Make,SET,2,540.0,3.0,0.0,False,,0.0,0
-BUY-EXT-200,200mm Heavy Sign Cabinet Aluminum Extrusion (6m),Buy,EA,12,185.0,38.0,12.0,False,SUP-01,350.0,5
-BUY-ALU-3MM,3.0mm Architectural Aluminum Sheet 4x8,Buy,SHEET,7,142.0,110.0,25.0,False,SUP-11,250.0,3
-BUY-STL-HSS,HSS Structural Steel Tube & Baseplate Kit,Buy,KIT,9,690.0,9.0,4.0,False,SUP-06,400.0,4
-BUY-ACR-CLR,6mm Optical Cast Acrylic Sheet 4x8,Buy,SHEET,8,168.0,72.0,15.0,False,SUP-04,280.0,3
-BUY-PC-UV,4.5mm UV-Stabilized Polycarbonate Face Sheet,Buy,SHEET,8,210.0,26.0,12.0,False,SUP-04,300.0,3
-BUY-LED-MOD,IP68 Wide-Optic 24V LED Module String (50pc),Buy,BOX,28,265.0,18.0,10.0,True,SUP-02,850.0,12
-BUY-DRV-240W,UL Class-2 240W Outdoor Dimmable LED Driver,Buy,EA,24,148.0,36.0,10.0,True,SUP-03,650.0,10
+SUB-WAY-BLADE,Powder-Coated Wayfinding Extrusion Blades,Make,SET,2,540.0,2.0,0.0,False,,0.0,0
+BUY-EXT-200,200mm Heavy Sign Cabinet Aluminum Extrusion (6m),Buy,EA,12,185.0,42.0,12.0,False,SUP-01,350.0,5
+BUY-ALU-3MM,3.0mm Architectural Aluminum Sheet 4x8,Buy,SHEET,7,142.0,115.0,25.0,False,SUP-11,250.0,3
+BUY-STL-HSS,HSS Structural Steel Tube & Baseplate Kit,Buy,KIT,9,690.0,10.0,4.0,False,SUP-06,400.0,4
+BUY-ACR-CLR,6mm Optical Cast Acrylic Sheet 4x8,Buy,SHEET,8,168.0,95.0,15.0,False,SUP-04,280.0,3
+BUY-PC-UV,4.5mm UV-Stabilized Polycarbonate Face Sheet,Buy,SHEET,8,210.0,28.0,12.0,False,SUP-04,300.0,3
+BUY-LED-MOD,IP68 Wide-Optic 24V LED Module String (50pc),Buy,BOX,28,265.0,20.0,10.0,True,SUP-02,850.0,12
+BUY-DRV-240W,UL Class-2 240W Outdoor Dimmable LED Driver,Buy,EA,24,148.0,38.0,10.0,True,SUP-03,650.0,10
 BUY-LCD-55HB,55-in 3500-Nit Sunlight-Readable LCD Panel,Buy,EA,35,2950.0,0.0,2.0,True,SUP-07,1450.0,14
-BUY-MEDIA-3M,Cast Polymeric Printable Vinyl & Overlaminate Roll,Buy,EA,10,340.0,26.0,8.0,False,SUP-08,320.0,4
-BUY-INK-UV,CMYK+W Flexible UV Curable Ink Cartridge Set,Buy,SET,7,420.0,18.0,6.0,False,SUP-12,250.0,3
-BUY-PWD-ARC,Architectural Fluoropolymer Powder Coat (20kg),Buy,BOX,6,230.0,20.0,6.0,False,SUP-05,0.0,0
-BUY-HARN-UL,UL Outdoor Disconnect & Wiring Harness Kit,Buy,KIT,14,135.0,28.0,8.0,False,SUP-10,420.0,6
-BUY-SNAP-FRM,Anodized Snap-Edge Retail Poster Frame Profile,Buy,SET,12,96.0,55.0,20.0,False,SUP-01,350.0,5
-BUY-CRATE-HD,Heat-Treated Export Shock-Mount Crate Kit,Buy,EA,5,195.0,24.0,8.0,False,SUP-09,0.0,0
+BUY-MEDIA-3M,Cast Polymeric Printable Vinyl & Overlaminate Roll,Buy,EA,10,340.0,28.0,8.0,False,SUP-08,320.0,4
+BUY-INK-UV,CMYK+W Flexible UV Curable Ink Cartridge Set,Buy,SET,7,420.0,20.0,6.0,False,SUP-12,250.0,3
+BUY-PWD-ARC,Architectural Fluoropolymer Powder Coat (20kg),Buy,BOX,6,230.0,22.0,6.0,False,SUP-05,0.0,0
+BUY-HARN-UL,UL Outdoor Disconnect & Wiring Harness Kit,Buy,KIT,14,135.0,30.0,8.0,False,SUP-10,420.0,6
+BUY-SNAP-FRM,Anodized Snap-Edge Retail Poster Frame Profile,Buy,SET,12,96.0,60.0,20.0,False,SUP-01,350.0,5
+BUY-CRATE-HD,Heat-Treated Export Shock-Mount Crate Kit,Buy,EA,5,195.0,26.0,8.0,False,SUP-09,0.0,0

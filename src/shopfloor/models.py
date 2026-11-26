@@ -1,4 +1,4 @@
-"""Core data structures, table schemas, validation, and normalization."""
+"""Core data structures, table schemas, strict validation (including BOM cycle checks), and normalization."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import pandas as pd
 
 ACTIVE_ORDER_STATUSES = ("Open", "Released", "In progress")
 COMPLETED_STATUS = "Completed"
+OVERTIME_TRIGGERS = ("late_or_risk", "priority_1_2", "any_queue")
 
 
 @dataclass
@@ -29,6 +30,16 @@ class Settings:
     erp_max_age_days: int = 3
     shop_day_start_hour: float = 6.0
     shop_now_hour: float = 12.0
+    # Data-driven scheduling, levelling, rebalancing & frozen-zone parameters (no hard-coded magic numbers)
+    levelling_min_priority: int = 3
+    levelling_min_slack_days: int = 7
+    levelling_defer_fraction: float = 0.60
+    levelling_max_defer_days: int = 8
+    levelling_safety_buffer_days: int = 5
+    rebalance_assist_factor: float = 0.35
+    overtime_trigger: str = "late_or_risk"
+    overtime_risk_buffer_days: int = 2
+    frozen_days: int = 3
 
 
 @dataclass
@@ -39,26 +50,27 @@ class ValidationIssue:
 
 
 # Schema registry: table_name -> list of (col_name, kind, default, description)
-# kind: "str" | "float" | "int" | "bool" | "date"
 SCHEMA: dict[str, list[tuple[str, str, object, str]]] = {
     "orders": [
         ("order_id", "str", "", "Unique customer order / job number (e.g. CO-2401)"),
         ("customer", "str", "", "Fictional customer account name"),
         ("project_name", "str", "", "Short description of the make-to-order job"),
         ("item_id", "str", "", "Top-level finished item ID in items"),
-        ("product_family", "str", "", "Routing family (Pylon Sign, Channel Letters, Digital Totem, Retail Rollout, Wayfinding)"),
+        ("product_family", "str", "", "Routing family for top-level assembly"),
         ("colour_group", "str", "Standard White", "Coating / print setup family used to batch changeovers"),
-        ("qty", "float", 1.0, "Ordered quantity in finished units"),
+        ("qty", "float", 1.0, "Ordered quantity in finished units (> 0)"),
         ("priority", "int", 2, "1 = Critical / Rush, 2 = High, 3 = Standard, 4 = Flexible"),
         ("order_date", "date", None, "Date customer order was booked"),
         ("design_ready_date", "date", None, "Date technical drawings / print proofs are approved"),
         ("design_approved", "bool", True, "True if engineering / artwork sign-off is complete"),
         ("planned_release_date", "date", None, "Target date to release job traveller to shop floor"),
         ("due_date", "date", None, "Customer required ship / installation date"),
+        ("actual_finish_date", "date", None, "Actual completion/ship date for Completed orders"),
         ("sell_price", "float", 0.0, "Total contract sell value"),
-        ("penalty_per_day", "float", 0.0, "Late delivery liquidated damages or expedite risk per day late"),
+        ("penalty_per_day", "float", 0.0, "Late delivery liquidated damages per calendar day late"),
         ("status", "str", "Open", "Open | Released | In progress | Completed"),
-        ("from_seq", "int", 10, "Current routing sequence step (10 if not started; >10 if partially complete)"),
+        ("from_seq", "int", 10, "Current active routing sequence step (10 if not started)"),
+        ("current_op_pct_complete", "float", 0.0, "0..99 % already completed on current from_seq step (WIP)"),
         ("notes", "str", "", "Planner notes"),
     ],
     "items": [
@@ -66,8 +78,8 @@ SCHEMA: dict[str, list[tuple[str, str, object, str]]] = {
         ("description", "str", "", "Part or sub-assembly description"),
         ("item_type", "str", "Buy", "Make (in-house assembly) or Buy (purchased raw material / component)"),
         ("uom", "str", "EA", "Unit of measure (EA, SET, SHEET, M, KIT)"),
-        ("lead_time_days", "int", 7, "Standard purchasing or sub-assembly lead time in calendar days"),
-        ("std_cost", "float", 0.0, "Standard unit cost (material cost for Buy; rolled or processing cost for Make)"),
+        ("lead_time_days", "int", 7, "Purchasing lead time (or fallback offset if unrouted Make item)"),
+        ("std_cost", "float", 0.0, "Standard unit cost"),
         ("on_hand", "float", 0.0, "Unrestricted stock currently in warehouse"),
         ("safety_stock", "float", 0.0, "Target buffer stock for common / repeat items"),
         ("long_lead", "bool", False, "True if long-lead component requiring early procurement tracking"),
@@ -78,14 +90,15 @@ SCHEMA: dict[str, list[tuple[str, str, object, str]]] = {
     "bom": [
         ("parent_item", "str", "", "Parent Make item ID"),
         ("component_item", "str", "", "Child Make or Buy component item ID"),
-        ("qty_per", "float", 1.0, "Net quantity required per 1 unit of parent"),
+        ("qty_per", "float", 1.0, "Net quantity required per 1 unit of parent (> 0)"),
         ("scrap_pct", "float", 0.0, "Expected process scrap allowance (%)"),
+        ("consume_at_seq", "int", 10, "Parent routing seq where this component/sub-assembly is needed"),
         ("notes", "str", "", "BOM engineering note"),
     ],
     "suppliers": [
         ("supplier_id", "str", "", "Unique supplier code"),
         ("name", "str", "", "Fictional supplier name"),
-        ("category", "str", "", "Commodity category (Extrusions, LED & Power, Substrates, Coatings, Displays, Hardware)"),
+        ("category", "str", "", "Commodity category"),
         ("country", "str", "CA", "Country code"),
         ("lead_time_days", "int", 14, "Typical quoted lead time (days)"),
         ("otd_pct", "float", 92.0, "Historical on-time delivery (%)"),
@@ -110,34 +123,52 @@ SCHEMA: dict[str, list[tuple[str, str, object, str]]] = {
     "work_centers": [
         ("wc_id", "str", "", "Work centre code (e.g. WC-01)"),
         ("name", "str", "", "Work centre name"),
-        ("department", "str", "", "Shop department (Pre-Press, Fabrication, Print, Finishing, Assembly, Shipping)"),
-        ("machines", "int", 1, "Number of parallel stations / machines"),
-        ("shifts_per_day", "int", 2, "Active shifts per day (1, 2, or 3 for 24h)"),
-        ("hours_per_shift", "float", 8.0, "Paid productive hours per shift"),
-        ("days_per_week", "int", 5, "Standard operating days per week"),
+        ("department", "str", "", "Shop department"),
+        ("machines", "int", 1, "Number of parallel stations / machines (>= 1)"),
+        ("shifts_per_day", "int", 2, "Active shifts per day (1=Day, 2=Day+Afternoon, 3=24h)"),
+        ("hours_per_shift", "float", 8.0, "Paid productive hours per shift (> 0)"),
+        ("days_per_week", "int", 5, "Standard operating days per week (5=Mon-Fri, 6=Mon-Sat, 7=Mon-Sun)"),
         ("efficiency_pct", "float", 90.0, "Historical OEE / labour efficiency factor (%)"),
-        ("hourly_rate", "float", 65.0, "Standard burdened machine + labour rate per hour"),
+        ("hourly_rate", "float", 65.0, "Standard burdened internal rate per hour"),
         ("ot_hourly_rate", "float", 92.0, "Overtime burdened rate per hour"),
-        ("max_ot_hours_week", "float", 24.0, "Maximum practical overtime hours per week"),
-        ("subcontract_capable", "bool", False, "True if overflow hours can be subcontracted to an outside shop"),
-        ("subcontract_rate_hr", "float", 115.0, "Effective cost per standard hour when outsourced"),
+        ("max_ot_hours_week", "float", 24.0, "Maximum weekday/Saturday overtime hours per week"),
+        ("campaign_mode", "str", "none", "Setup campaign key: none | colour | family_colour"),
+        ("campaign_setup_factor", "float", 1.0, "Setup multiplier when consecutive jobs match campaign_mode (e.g. 0.35)"),
+        ("subcontract_capable", "bool", False, "True if overflow hours can be subcontracted"),
+        ("subcontract_rate_hr", "float", 115.0, "External vendor cash cost per standard hour outsourced"),
+        ("subcontract_lead_days", "int", 4, "Calendar days for outside vendor turnaround + transit"),
+        ("subcontract_max_hrs_week", "float", 24.0, "Maximum hours per week external vendor can accept"),
         ("min_operators_shift", "int", 2, "Minimum qualified operators needed per active shift"),
     ],
     "routings": [
-        ("product_family", "str", "", "Product family matching orders.product_family"),
+        ("product_family", "str", "", "Product family OR Make sub-assembly item_id (e.g. SUB-CAB-ALU)"),
         ("seq", "int", 10, "Operation sequence number (10, 20, 30...)"),
         ("wc_id", "str", "", "Work centre performing the operation"),
         ("operation", "str", "", "Operation description"),
-        ("setup_hours", "float", 1.0, "Changeover / setup hours when switching product or colour family"),
-        ("run_hours_per_unit", "float", 1.0, "Machine / station hours per unit"),
+        ("setup_hours", "float", 1.0, "Changeover / setup hours"),
+        ("run_hours_per_unit", "float", 1.0, "Machine / station run hours per unit"),
         ("labour_hours_per_unit", "float", 1.0, "Direct operator hours per unit"),
-        ("transfer_batch_days", "int", 0, "Queue / cure / dry lag days before next step can finish"),
+        ("max_parallel", "int", 1, "Max parallel machines one job can occupy at once on this step (>= 1)"),
+        ("transfer_batch_days", "int", 0, "Cure / dry / queue calendar lag days after step finishes"),
     ],
     "capacity_calendar": [
-        ("week_start", "date", None, "Monday of the affected week"),
-        ("wc_id", "str", "ALL", "Work centre ID or ALL for plant-wide holiday / PM shutdown"),
-        ("available_pct", "float", 100.0, "Percentage of normal weekly capacity available"),
-        ("reason", "str", "", "Reason (Preventive maintenance, Holiday, Press calibration)"),
+        ("date", "date", None, "Exact calendar date for holiday, PM, or Saturday overtime (optional if week_start set)"),
+        ("week_start", "date", None, "Optional Monday of week if applying a week-wide availability %"),
+        ("wc_id", "str", "ALL", "Work centre ID or ALL for plant-wide calendar rule"),
+        ("day_type", "str", "Working", "Working | Holiday | Maintenance | Overtime_Shift"),
+        ("available_pct", "float", 100.0, "Percentage of normal daily/weekly regular capacity available (0 for Holiday)"),
+        ("overtime_hours", "float", 0.0, "Extra Saturday/weekend overtime hours unlocked on this specific date"),
+        ("reason", "str", "", "Reason (Statutory holiday, PM shutdown, Saturday OT shift)"),
+    ],
+    "overrides": [
+        ("override_id", "str", "", "Manual planner override ID (e.g. OVR-01)"),
+        ("order_id", "str", "", "Customer order ID to pin or prioritize"),
+        ("wc_id", "str", "", "Specific work centre ID to pin on (blank = applies to whole order)"),
+        ("pinned_date", "date", None, "Earliest/target date supervisor pinned this job/step to start"),
+        ("priority_rank", "int", 1, "Dispatch rank among pinned jobs (1 = runs first)"),
+        ("allow_overtime", "bool", False, "Force-enable overtime for this order even if global OT is 0"),
+        ("note", "str", "", "Supervisor / scheduler reason for manual lock"),
+        ("active", "bool", True, "True if this manual override is active"),
     ],
     "operators": [
         ("operator_id", "str", "", "Employee badge ID"),
@@ -180,7 +211,7 @@ SCHEMA: dict[str, list[tuple[str, str, object, str]]] = {
         ("order_id", "str", "", "Customer order ID"),
         ("inspected", "int", 0, "Units or panels inspected"),
         ("passed", "int", 0, "Units passing first time without rework"),
-        ("defect_type", "str", "", "Non-conformance category (Weld porosity, Colour delta, LED dim, Delamination, Cut tolerance)"),
+        ("defect_type", "str", "", "Non-conformance category"),
         ("rework_hours", "float", 0.0, "Rework hours spent"),
         ("scrap_cost", "float", 0.0, "Scrapped material cost"),
         ("capa_status", "str", "Closed", "Open | Containment | Root cause | Closed"),
@@ -221,7 +252,7 @@ SCHEMA: dict[str, list[tuple[str, str, object, str]]] = {
     ],
     "actions": [
         ("action_id", "str", "", "Action ID"),
-        ("area", "str", "", "Planning area (Schedule, Levelling, Materials, Staffing, Quality, ERP)"),
+        ("area", "str", "", "Planning area"),
         ("order_id", "str", "", "Related order or work centre"),
         ("action", "str", "", "Action description"),
         ("owner", "str", "", "Person or role responsible"),
@@ -252,6 +283,7 @@ class Dataset:
     erp_variances: pd.DataFrame
     countermeasures: pd.DataFrame
     actions: pd.DataFrame = field(default_factory=lambda: empty_table("actions"))
+    overrides: pd.DataFrame = field(default_factory=lambda: empty_table("overrides"))
 
     def supplier_names(self) -> dict[str, str]:
         if self.suppliers.empty:
@@ -320,9 +352,18 @@ def settings_to_df(s: Settings) -> pd.DataFrame:
         ("target_productivity_pct", str(s.target_productivity_pct), "Earned vs actual labour productivity target (%)"),
         ("max_util_pct", str(s.max_util_pct), "Work centre overload warning threshold (%)"),
         ("past_due_arrival_days", str(s.past_due_arrival_days), "Assumed days from today for past-due POs to arrive"),
-        ("erp_max_age_days", str(s.erp_max_age_days), "Maximum age in days before an open ERP exception turns overdue"),
+        ("erp_max_age_days", str(s.erp_max_age_days), "Max age in days before an open ERP exception turns overdue"),
         ("shop_day_start_hour", str(s.shop_day_start_hour), "Day shift start hour (24h)"),
         ("shop_now_hour", str(s.shop_now_hour), "Current clock hour for intra-shift attainment"),
+        ("levelling_min_priority", str(s.levelling_min_priority), "Minimum priority tier eligible for slack levelling (e.g. 3)"),
+        ("levelling_min_slack_days", str(s.levelling_min_slack_days), "Minimum slack workdays required before levelling defers an order"),
+        ("levelling_defer_fraction", str(s.levelling_defer_fraction), "Fraction of excess slack deferred when levelling (0..1)"),
+        ("levelling_max_defer_days", str(s.levelling_max_defer_days), "Max working days a flexible job may be deferred by levelling"),
+        ("levelling_safety_buffer_days", str(s.levelling_safety_buffer_days), "Minimum working days buffer preserved before due date"),
+        ("rebalance_assist_factor", str(s.rebalance_assist_factor), "Cell output boost fraction per extra cross-trained assist operator"),
+        ("overtime_trigger", s.overtime_trigger, "When overtime activates: late_or_risk | priority_1_2 | any_queue"),
+        ("overtime_risk_buffer_days", str(s.overtime_risk_buffer_days), "Buffer days before due date below which late_or_risk triggers OT"),
+        ("frozen_days", str(s.frozen_days), "Frozen horizon working days protected when locking to a published plan"),
     ]
     return pd.DataFrame(rows, columns=["setting", "value", "description"])
 
@@ -344,7 +385,13 @@ def parse_settings(df: pd.DataFrame | None) -> Settings:
             s.as_of_date = dt.date()
     if kv.get("currency"):
         s.currency = kv["currency"]
-    for attr in ("horizon_weeks", "past_due_arrival_days", "erp_max_age_days"):
+    if kv.get("overtime_trigger") in OVERTIME_TRIGGERS:
+        s.overtime_trigger = kv["overtime_trigger"]
+    for attr in (
+        "horizon_weeks", "past_due_arrival_days", "erp_max_age_days",
+        "levelling_min_priority", "levelling_min_slack_days", "levelling_max_defer_days",
+        "levelling_safety_buffer_days", "overtime_risk_buffer_days", "frozen_days",
+    ):
         if attr in kv:
             try:
                 setattr(s, attr, int(float(kv[attr])))
@@ -353,7 +400,7 @@ def parse_settings(df: pd.DataFrame | None) -> Settings:
     for attr in (
         "ot_multiplier", "subcontract_markup", "target_otd_pct", "target_fpy_pct",
         "target_attainment_pct", "target_productivity_pct", "max_util_pct",
-        "shop_day_start_hour", "shop_now_hour",
+        "shop_day_start_hour", "shop_now_hour", "levelling_defer_fraction", "rebalance_assist_factor",
     ):
         if attr in kv:
             try:
@@ -363,7 +410,38 @@ def parse_settings(df: pd.DataFrame | None) -> Settings:
     return s
 
 
+def find_bom_cycles(bom: pd.DataFrame) -> list[list[str]]:
+    """Detect circular BOM loops via depth-first search; returns list of cycle paths."""
+    adj: dict[str, list[str]] = {}
+    for r in bom.itertuples():
+        if r.parent_item and r.component_item:
+            adj.setdefault(str(r.parent_item), []).append(str(r.component_item))
+
+    state: dict[str, int] = {}  # 0=unvisited, 1=visiting, 2=done
+    stack: list[str] = []
+    cycles: list[list[str]] = []
+
+    def dfs(node: str) -> None:
+        state[node] = 1
+        stack.append(node)
+        for nxt in adj.get(node, []):
+            st = state.get(nxt, 0)
+            if st == 1:
+                idx = stack.index(nxt)
+                cycles.append([*stack[idx:], nxt])
+            elif st == 0:
+                dfs(nxt)
+        stack.pop()
+        state[node] = 2
+
+    for n in sorted(adj):
+        if state.get(n, 0) == 0:
+            dfs(n)
+    return cycles
+
+
 def validate_dataset(data: Dataset) -> list[ValidationIssue]:
+    """Comprehensive schema, domain, referential, routing, and BOM cycle validation."""
     issues: list[ValidationIssue] = []
     if data.orders.empty:
         issues.append(ValidationIssue("error", "orders", "No customer orders found."))
@@ -374,26 +452,91 @@ def validate_dataset(data: Dataset) -> list[ValidationIssue]:
     if data.routings.empty:
         issues.append(ValidationIssue("error", "routings", "No manufacturing routings defined."))
 
-    item_ids = set(data.items["item_id"])
-    wc_ids = set(data.work_centers["wc_id"])
-    fams = set(data.routings["product_family"])
+    item_ids = set(data.items["item_id"]) - {""}
+    wc_ids = set(data.work_centers["wc_id"]) - {""}
+    routed_keys = set(data.routings["product_family"]) - {""}
 
+    # Duplicate primary keys
+    if not data.orders.empty:
+        dup_o = data.orders["order_id"][data.orders["order_id"].duplicated()].unique().tolist()
+        if dup_o:
+            issues.append(ValidationIssue("error", "orders", f"Duplicate order_id(s): {', '.join(dup_o)}"))
+    if not data.items.empty:
+        dup_i = data.items["item_id"][data.items["item_id"].duplicated()].unique().tolist()
+        if dup_i:
+            issues.append(ValidationIssue("error", "items", f"Duplicate item_id(s): {', '.join(dup_i)}"))
+    if not data.work_centers.empty:
+        dup_w = data.work_centers["wc_id"][data.work_centers["wc_id"].duplicated()].unique().tolist()
+        if dup_w:
+            issues.append(ValidationIssue("error", "work_centers", f"Duplicate wc_id(s): {', '.join(dup_w)}"))
+
+    # Orders checks
     for o in data.orders.itertuples():
+        if not o.order_id:
+            issues.append(ValidationIssue("error", "orders", "Blank order_id row found."))
         if o.item_id not in item_ids:
             issues.append(ValidationIssue("error", "orders", f"Order {o.order_id} references unknown item_id '{o.item_id}'."))
-        if o.product_family not in fams:
+        if float(o.qty) <= 0:
+            issues.append(ValidationIssue("error", "orders", f"Order {o.order_id} has non-positive qty ({o.qty})."))
+        if o.product_family not in routed_keys and o.item_id not in routed_keys:
             issues.append(ValidationIssue("warning", "orders", f"Order {o.order_id} product_family '{o.product_family}' has no routing."))
         if pd.isna(o.due_date):
             issues.append(ValidationIssue("warning", "orders", f"Order {o.order_id} is missing a due_date."))
+        if not (0.0 <= float(o.current_op_pct_complete) < 100.0):
+            issues.append(ValidationIssue("error", "orders", f"Order {o.order_id} current_op_pct_complete ({o.current_op_pct_complete}) must be in [0, 100)."))
 
+    # Items checks & unrouted Make sub-assemblies
+    bom_parents = set(data.bom["parent_item"]) if not data.bom.empty else set()
+    top_items = set(data.orders["item_id"]) if not data.orders.empty else set()
+    for it in data.items.itertuples():
+        if float(it.on_hand) < 0 or float(it.std_cost) < 0:
+            issues.append(ValidationIssue("error", "items", f"Item {it.item_id} has negative on_hand or std_cost."))
+        if it.item_type == "Make" and it.item_id in bom_parents and it.item_id not in top_items and it.item_id not in routed_keys:
+            issues.append(
+                ValidationIssue(
+                    "warning",
+                    "items",
+                    f"Make sub-assembly '{it.item_id}' has no routing in routings; fixed lead_time_days ({it.lead_time_days}d) offset will be used without shop capacity loading.",
+                )
+            )
+
+    # BOM checks & circular loop detection
     for b in data.bom.itertuples():
         if b.parent_item not in item_ids:
             issues.append(ValidationIssue("warning", "bom", f"BOM parent '{b.parent_item}' is not in items."))
         if b.component_item not in item_ids:
             issues.append(ValidationIssue("error", "bom", f"BOM component '{b.component_item}' is not in items."))
+        if float(b.qty_per) <= 0:
+            issues.append(ValidationIssue("error", "bom", f"BOM {b.parent_item} -> {b.component_item} has qty_per <= 0 ({b.qty_per})."))
+        if float(b.scrap_pct) < 0:
+            issues.append(ValidationIssue("error", "bom", f"BOM {b.parent_item} -> {b.component_item} has negative scrap_pct."))
 
-    for r in data.routings.itertuples():
-        if r.wc_id not in wc_ids:
-            issues.append(ValidationIssue("error", "routings", f"Routing {r.product_family} seq {r.seq} references unknown wc_id '{r.wc_id}'."))
+    for cyc in find_bom_cycles(data.bom):
+        issues.append(ValidationIssue("error", "bom", f"Circular BOM loop detected: {' -> '.join(cyc)}"))
+
+    # Work centres checks
+    for wc in data.work_centers.itertuples():
+        if int(wc.machines) <= 0 or float(wc.hours_per_shift) <= 0 or int(wc.shifts_per_day) <= 0:
+            issues.append(ValidationIssue("error", "work_centers", f"Work centre {wc.wc_id} must have positive machines, shifts_per_day, and hours_per_shift."))
+        if not (1 <= int(wc.days_per_week) <= 7):
+            issues.append(ValidationIssue("error", "work_centers", f"Work centre {wc.wc_id} days_per_week ({wc.days_per_week}) must be 1..7."))
+        if not (0.0 < float(wc.efficiency_pct) <= 150.0):
+            issues.append(ValidationIssue("error", "work_centers", f"Work centre {wc.wc_id} efficiency_pct ({wc.efficiency_pct}) out of valid range (0, 150]."))
+
+    # Routings checks
+    if not data.routings.empty:
+        dup_rt = data.routings[data.routings.duplicated(subset=["product_family", "seq"], keep=False)]
+        if not dup_rt.empty:
+            fams = sorted(dup_rt["product_family"].unique())
+            issues.append(ValidationIssue("error", "routings", f"Duplicate routing seq numbers in: {', '.join(fams)}"))
+        for r in data.routings.itertuples():
+            if not r.wc_id or r.wc_id not in wc_ids:
+                issues.append(ValidationIssue("error", "routings", f"Routing '{r.product_family}' seq {r.seq} references missing/unknown wc_id '{r.wc_id}'."))
+            if int(r.seq) <= 0:
+                issues.append(ValidationIssue("error", "routings", f"Routing '{r.product_family}' has non-positive seq ({r.seq})."))
+            if float(r.setup_hours) < 0 or float(r.run_hours_per_unit) < 0:
+                issues.append(ValidationIssue("error", "routings", f"Routing '{r.product_family}' seq {r.seq} has negative setup or run hours."))
+            if int(r.max_parallel) < 1:
+                issues.append(ValidationIssue("error", "routings", f"Routing '{r.product_family}' seq {r.seq} max_parallel must be >= 1."))
 
     return issues

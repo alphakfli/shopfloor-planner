@@ -1,4 +1,4 @@
-"""Unified schedule, materials, capacity, staffing, quality, safety, and ERP alert generator."""
+"""Unified schedule, horizon-overflow, materials, capacity, staffing, quality, safety, and ERP alert generator."""
 
 from __future__ import annotations
 
@@ -40,15 +40,27 @@ def build_alerts(
             )
         )
 
-    # 1. Late & At-Risk Customer Orders
+    # 1. Beyond-Horizon, Late & At-Risk Customer Orders
     act_ords = sched.orders[sched.orders["status"] != COMPLETED_STATUS] if not sched.orders.empty else pd.DataFrame()
     for o in act_ords.itertuples():
-        if o.variance_days > 0:
+        if o.schedule_status == "Beyond horizon":
+            add(
+                "Critical",
+                "Horizon Overflow",
+                o.order_id,
+                f"{o.order_id} ({o.customer}) exceeds the {s.horizon_weeks}-week finite capacity horizon ({o.unscheduled_hours:.1f}h unscheduled; no finish date assigned).",
+                "Authorize overtime/subcontracting, add shift capacity, or split/renegotiate customer delivery schedule.",
+                "Production Manager",
+                due_days=0,
+                impact=float(o.penalty_exposure or o.sell_price),
+            )
+        elif o.variance_days > 0:
+            fin_str = f"{o.scheduled_finish:%d %b}" if pd.notna(o.scheduled_finish) else "unscheduled"
             add(
                 "Critical",
                 "Schedule",
                 o.order_id,
-                f"{o.order_id} ({o.customer}) finishes {o.variance_days}d past due ({o.scheduled_finish:%d %b} vs {o.due_date:%d %b}); bottleneck: {o.bottleneck_wc or o.gating_factor}.",
+                f"{o.order_id} ({o.customer}) finishes {o.variance_days}d past due ({fin_str} vs {o.due_date:%d %b}); bottleneck: {o.bottleneck_wc if o.bottleneck_wc != 'None' else o.gating_factor}.",
                 "Apply Lean levelling + crew rebalance, or expedite gating PO / authorize targeted overtime.",
                 "Sr. Production Scheduler",
                 due_days=1,
@@ -60,13 +72,13 @@ def build_alerts(
                 "Schedule",
                 o.order_id,
                 f"{o.order_id} ({o.customer}) has only {o.slack_days}d buffer before due date ({o.due_date:%d %b}).",
-                "Protect job sequence at bottleneck work centres and pre-kit components 24h early.",
+                "Protect job sequence in frozen window and pre-kit components 24h early.",
                 "Sr. Production Scheduler",
                 due_days=2,
                 impact=float(o.sell_price * 0.05),
             )
 
-    # 2. Job Release Gate Holds (Design Hold / Material Delay)
+    # 2. Job Release Gate Holds
     for r in mrp.order_readiness.itertuples():
         if r.status == COMPLETED_STATUS:
             continue
@@ -118,34 +130,38 @@ def build_alerts(
                     impact=float(po.line_value),
                 )
 
-    # 4. Work Centre Capacity Overloads & Levelling / Campaign Opportunities
+    # 4. Work Centre Capacity Overloads & Campaign Opportunities (data-driven WC names)
     if not sched.weekly_wc_load.empty:
         w4 = sched.weekly_wc_load[sched.weekly_wc_load["week_start"] < d0 + timedelta(days=28)]
         over = w4[w4["utilization_vs_eff_pct"] > s.max_util_pct]
         for wc_id, grp in over.groupby("wc_id"):
             mx = grp.sort_values("utilization_vs_eff_pct", ascending=False).iloc[0]
-            sev = "Critical" if mx.utilization_vs_eff_pct > 100.0 else "Warning"
+            sev = "Critical" if mx.utilization_vs_eff_pct >= 99.5 else "Warning"
             add(
                 sev,
                 "Capacity",
-                wc_id,
-                f"{wc_id} ({mx.work_center}) peaks at {mx.utilization_vs_eff_pct:.0f}% utilization in week of {mx.week_label} ({ len(grp) } overloaded wk(s)).",
-                "Use Interactive Levelling to defer Priority 3 slack jobs, rebalance cross-trained crew, or add targeted overtime.",
+                str(wc_id),
+                f"{wc_id} ({mx.work_center}) peaks at {mx.utilization_vs_eff_pct:.0f}% utilization in week of {mx.week_label} ({len(grp)} high-load wk(s)).",
+                f"Defer Priority >={s.levelling_min_priority} slack jobs, rebalance cross-trained crew, or add targeted overtime.",
                 "Production Manager",
                 due_days=2,
             )
 
-    if not lev.campaign_batches.empty and sched.kpis.get("total_setup_hours", 0) > 45:
+    if not lev.campaign_batches.empty:
         tot_save = float(lev.campaign_batches["hours_saved"].sum())
-        add(
-            "Info",
-            "Levelling",
-            "WC-04 / WC-05",
-            f"Campaign colour/substrate batching across {len(lev.campaign_batches)} colour groups can save ~{tot_save:.1f}h of booth & press changeovers.",
-            "Enable 'Batch Colour / Setup Campaigns' in schedule controls before releasing Week 1-2 dispatch list.",
-            "Sr. Production Scheduler",
-            due_days=2,
-        )
+        camp_wcs = ", ".join(
+            data.work_centers.loc[data.work_centers["campaign_mode"].str.lower() != "none", "wc_id"].tolist()
+        ) or "Campaign WCs"
+        if tot_save >= 3.0 and not sched.operations["campaign_saved"].any():
+            add(
+                "Info",
+                "Levelling",
+                camp_wcs,
+                f"Campaign family/colour batching across {len(lev.campaign_batches)} groups can save ~{tot_save:.1f}h of changeovers.",
+                "Enable 'Batch colour / setup campaigns' before publishing the shift dispatch list.",
+                "Sr. Production Scheduler",
+                due_days=2,
+            )
 
     # 5. Shift Staffing Shortfalls
     if not ops.shift_coverage.empty:
@@ -168,7 +184,7 @@ def build_alerts(
             "Safety",
             "SQDCC-S",
             f"{ops.kpis['open_safety_items']} open shop-floor safety tag-out / near-miss action awaiting closure.",
-            "Complete mechanical replacement and verify sign-off at Tier 1 shift huddle before Afternoon run.",
+            "Complete mechanical replacement and verify sign-off at Tier 1 shift huddle.",
             "Production Supervisor",
             due_days=0,
         )
@@ -195,7 +211,7 @@ def build_alerts(
                 "ERP Hygiene",
                 f"{len(overdue_erp)} items",
                 f"{len(overdue_erp)} ERP job completions / variances aged > {s.erp_max_age_days} days ({s.currency}{val:,.0f} open).",
-                "Reconcile clockings, scrap backflushes, and post shipped job completions before weekly finance cutoff.",
+                "Reconcile clockings, scrap backflushes, and post shipped job completions before finance cutoff.",
                 "Production Manager",
                 due_days=1,
                 impact=val,

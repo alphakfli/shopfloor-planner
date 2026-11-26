@@ -20,9 +20,18 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | `target_productivity_pct` | `96.0` | Earned vs actual labour productivity target (%) |
 | `max_util_pct` | `92.0` | Work centre overload warning threshold (%) |
 | `past_due_arrival_days` | `7` | Assumed days from today for past-due POs to arrive |
-| `erp_max_age_days` | `3` | Maximum age in days before an open ERP exception turns overdue |
+| `erp_max_age_days` | `3` | Max age in days before an open ERP exception turns overdue |
 | `shop_day_start_hour` | `6.0` | Day shift start hour (24h) |
 | `shop_now_hour` | `12.0` | Current clock hour for intra-shift attainment |
+| `levelling_min_priority` | `3` | Minimum priority tier eligible for slack levelling (e.g. 3) |
+| `levelling_min_slack_days` | `7` | Minimum slack workdays required before levelling defers an order |
+| `levelling_defer_fraction` | `0.6` | Fraction of excess slack deferred when levelling (0..1) |
+| `levelling_max_defer_days` | `8` | Max working days a flexible job may be deferred by levelling |
+| `levelling_safety_buffer_days` | `5` | Minimum working days buffer preserved before due date |
+| `rebalance_assist_factor` | `0.35` | Cell output boost fraction per extra cross-trained assist operator |
+| `overtime_trigger` | `late_or_risk` | When overtime activates: late_or_risk | priority_1_2 | any_queue |
+| `overtime_risk_buffer_days` | `2` | Buffer days before due date below which late_or_risk triggers OT |
+| `frozen_days` | `3` | Frozen horizon working days protected when locking to a published plan |
 
 ## `orders`
 
@@ -32,19 +41,21 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | `customer` | `str` | *(blank)* | Fictional customer account name |
 | `project_name` | `str` | *(blank)* | Short description of the make-to-order job |
 | `item_id` | `str` | *(blank)* | Top-level finished item ID in items |
-| `product_family` | `str` | *(blank)* | Routing family (Pylon Sign, Channel Letters, Digital Totem, Retail Rollout, Wayfinding) |
+| `product_family` | `str` | *(blank)* | Routing family for top-level assembly |
 | `colour_group` | `str` | `Standard White` | Coating / print setup family used to batch changeovers |
-| `qty` | `float` | `1.0` | Ordered quantity in finished units |
+| `qty` | `float` | `1.0` | Ordered quantity in finished units (> 0) |
 | `priority` | `int` | `2` | 1 = Critical / Rush, 2 = High, 3 = Standard, 4 = Flexible |
 | `order_date` | `date` | *(blank)* | Date customer order was booked |
 | `design_ready_date` | `date` | *(blank)* | Date technical drawings / print proofs are approved |
 | `design_approved` | `bool` | `True` | True if engineering / artwork sign-off is complete |
 | `planned_release_date` | `date` | *(blank)* | Target date to release job traveller to shop floor |
 | `due_date` | `date` | *(blank)* | Customer required ship / installation date |
+| `actual_finish_date` | `date` | *(blank)* | Actual completion/ship date for Completed orders |
 | `sell_price` | `float` | `0.0` | Total contract sell value |
-| `penalty_per_day` | `float` | `0.0` | Late delivery liquidated damages or expedite risk per day late |
+| `penalty_per_day` | `float` | `0.0` | Late delivery liquidated damages per calendar day late |
 | `status` | `str` | `Open` | Open | Released | In progress | Completed |
-| `from_seq` | `int` | `10` | Current routing sequence step (10 if not started; >10 if partially complete) |
+| `from_seq` | `int` | `10` | Current active routing sequence step (10 if not started) |
+| `current_op_pct_complete` | `float` | `0.0` | 0..99 % already completed on current from_seq step (WIP) |
 | `notes` | `str` | *(blank)* | Planner notes |
 
 ## `items`
@@ -55,8 +66,8 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | `description` | `str` | *(blank)* | Part or sub-assembly description |
 | `item_type` | `str` | `Buy` | Make (in-house assembly) or Buy (purchased raw material / component) |
 | `uom` | `str` | `EA` | Unit of measure (EA, SET, SHEET, M, KIT) |
-| `lead_time_days` | `int` | `7` | Standard purchasing or sub-assembly lead time in calendar days |
-| `std_cost` | `float` | `0.0` | Standard unit cost (material cost for Buy; rolled or processing cost for Make) |
+| `lead_time_days` | `int` | `7` | Purchasing lead time (or fallback offset if unrouted Make item) |
+| `std_cost` | `float` | `0.0` | Standard unit cost |
 | `on_hand` | `float` | `0.0` | Unrestricted stock currently in warehouse |
 | `safety_stock` | `float` | `0.0` | Target buffer stock for common / repeat items |
 | `long_lead` | `bool` | `False` | True if long-lead component requiring early procurement tracking |
@@ -70,8 +81,9 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | --- | --- | --- | --- |
 | `parent_item` | `str` | *(blank)* | Parent Make item ID |
 | `component_item` | `str` | *(blank)* | Child Make or Buy component item ID |
-| `qty_per` | `float` | `1.0` | Net quantity required per 1 unit of parent |
+| `qty_per` | `float` | `1.0` | Net quantity required per 1 unit of parent (> 0) |
 | `scrap_pct` | `float` | `0.0` | Expected process scrap allowance (%) |
+| `consume_at_seq` | `int` | `10` | Parent routing seq where this component/sub-assembly is needed |
 | `notes` | `str` | *(blank)* | BOM engineering note |
 
 ## `suppliers`
@@ -80,7 +92,7 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | --- | --- | --- | --- |
 | `supplier_id` | `str` | *(blank)* | Unique supplier code |
 | `name` | `str` | *(blank)* | Fictional supplier name |
-| `category` | `str` | *(blank)* | Commodity category (Extrusions, LED & Power, Substrates, Coatings, Displays, Hardware) |
+| `category` | `str` | *(blank)* | Commodity category |
 | `country` | `str` | `CA` | Country code |
 | `lead_time_days` | `int` | `14` | Typical quoted lead time (days) |
 | `otd_pct` | `float` | `92.0` | Historical on-time delivery (%) |
@@ -111,40 +123,61 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | --- | --- | --- | --- |
 | `wc_id` | `str` | *(blank)* | Work centre code (e.g. WC-01) |
 | `name` | `str` | *(blank)* | Work centre name |
-| `department` | `str` | *(blank)* | Shop department (Pre-Press, Fabrication, Print, Finishing, Assembly, Shipping) |
-| `machines` | `int` | `1` | Number of parallel stations / machines |
-| `shifts_per_day` | `int` | `2` | Active shifts per day (1, 2, or 3 for 24h) |
-| `hours_per_shift` | `float` | `8.0` | Paid productive hours per shift |
-| `days_per_week` | `int` | `5` | Standard operating days per week |
+| `department` | `str` | *(blank)* | Shop department |
+| `machines` | `int` | `1` | Number of parallel stations / machines (>= 1) |
+| `shifts_per_day` | `int` | `2` | Active shifts per day (1=Day, 2=Day+Afternoon, 3=24h) |
+| `hours_per_shift` | `float` | `8.0` | Paid productive hours per shift (> 0) |
+| `days_per_week` | `int` | `5` | Standard operating days per week (5=Mon-Fri, 6=Mon-Sat, 7=Mon-Sun) |
 | `efficiency_pct` | `float` | `90.0` | Historical OEE / labour efficiency factor (%) |
-| `hourly_rate` | `float` | `65.0` | Standard burdened machine + labour rate per hour |
+| `hourly_rate` | `float` | `65.0` | Standard burdened internal rate per hour |
 | `ot_hourly_rate` | `float` | `92.0` | Overtime burdened rate per hour |
-| `max_ot_hours_week` | `float` | `24.0` | Maximum practical overtime hours per week |
-| `subcontract_capable` | `bool` | `False` | True if overflow hours can be subcontracted to an outside shop |
-| `subcontract_rate_hr` | `float` | `115.0` | Effective cost per standard hour when outsourced |
+| `max_ot_hours_week` | `float` | `24.0` | Maximum weekday/Saturday overtime hours per week |
+| `campaign_mode` | `str` | `none` | Setup campaign key: none | colour | family_colour |
+| `campaign_setup_factor` | `float` | `1.0` | Setup multiplier when consecutive jobs match campaign_mode (e.g. 0.35) |
+| `subcontract_capable` | `bool` | `False` | True if overflow hours can be subcontracted |
+| `subcontract_rate_hr` | `float` | `115.0` | External vendor cash cost per standard hour outsourced |
+| `subcontract_lead_days` | `int` | `4` | Calendar days for outside vendor turnaround + transit |
+| `subcontract_max_hrs_week` | `float` | `24.0` | Maximum hours per week external vendor can accept |
 | `min_operators_shift` | `int` | `2` | Minimum qualified operators needed per active shift |
 
 ## `routings`
 
 | Column | Type | Default | Description |
 | --- | --- | --- | --- |
-| `product_family` | `str` | *(blank)* | Product family matching orders.product_family |
+| `product_family` | `str` | *(blank)* | Product family OR Make sub-assembly item_id (e.g. SUB-CAB-ALU) |
 | `seq` | `int` | `10` | Operation sequence number (10, 20, 30...) |
 | `wc_id` | `str` | *(blank)* | Work centre performing the operation |
 | `operation` | `str` | *(blank)* | Operation description |
-| `setup_hours` | `float` | `1.0` | Changeover / setup hours when switching product or colour family |
-| `run_hours_per_unit` | `float` | `1.0` | Machine / station hours per unit |
+| `setup_hours` | `float` | `1.0` | Changeover / setup hours |
+| `run_hours_per_unit` | `float` | `1.0` | Machine / station run hours per unit |
 | `labour_hours_per_unit` | `float` | `1.0` | Direct operator hours per unit |
-| `transfer_batch_days` | `int` | `0` | Queue / cure / dry lag days before next step can finish |
+| `max_parallel` | `int` | `1` | Max parallel machines one job can occupy at once on this step (>= 1) |
+| `transfer_batch_days` | `int` | `0` | Cure / dry / queue calendar lag days after step finishes |
 
 ## `capacity_calendar`
 
 | Column | Type | Default | Description |
 | --- | --- | --- | --- |
-| `week_start` | `date` | *(blank)* | Monday of the affected week |
-| `wc_id` | `str` | `ALL` | Work centre ID or ALL for plant-wide holiday / PM shutdown |
-| `available_pct` | `float` | `100.0` | Percentage of normal weekly capacity available |
-| `reason` | `str` | *(blank)* | Reason (Preventive maintenance, Holiday, Press calibration) |
+| `date` | `date` | *(blank)* | Exact calendar date for holiday, PM, or Saturday overtime (optional if week_start set) |
+| `week_start` | `date` | *(blank)* | Optional Monday of week if applying a week-wide availability % |
+| `wc_id` | `str` | `ALL` | Work centre ID or ALL for plant-wide calendar rule |
+| `day_type` | `str` | `Working` | Working | Holiday | Maintenance | Overtime_Shift |
+| `available_pct` | `float` | `100.0` | Percentage of normal daily/weekly regular capacity available (0 for Holiday) |
+| `overtime_hours` | `float` | `0.0` | Extra Saturday/weekend overtime hours unlocked on this specific date |
+| `reason` | `str` | *(blank)* | Reason (Statutory holiday, PM shutdown, Saturday OT shift) |
+
+## `overrides`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `override_id` | `str` | *(blank)* | Manual planner override ID (e.g. OVR-01) |
+| `order_id` | `str` | *(blank)* | Customer order ID to pin or prioritize |
+| `wc_id` | `str` | *(blank)* | Specific work centre ID to pin on (blank = applies to whole order) |
+| `pinned_date` | `date` | *(blank)* | Earliest/target date supervisor pinned this job/step to start |
+| `priority_rank` | `int` | `1` | Dispatch rank among pinned jobs (1 = runs first) |
+| `allow_overtime` | `bool` | `False` | Force-enable overtime for this order even if global OT is 0 |
+| `note` | `str` | *(blank)* | Supervisor / scheduler reason for manual lock |
+| `active` | `bool` | `True` | True if this manual override is active |
 
 ## `operators`
 
@@ -202,7 +235,7 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | `order_id` | `str` | *(blank)* | Customer order ID |
 | `inspected` | `int` | `0` | Units or panels inspected |
 | `passed` | `int` | `0` | Units passing first time without rework |
-| `defect_type` | `str` | *(blank)* | Non-conformance category (Weld porosity, Colour delta, LED dim, Delamination, Cut tolerance) |
+| `defect_type` | `str` | *(blank)* | Non-conformance category |
 | `rework_hours` | `float` | `0.0` | Rework hours spent |
 | `scrap_cost` | `float` | `0.0` | Scrapped material cost |
 | `capa_status` | `str` | `Closed` | Open | Containment | Root cause | Closed |
@@ -255,7 +288,7 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | Column | Type | Default | Description |
 | --- | --- | --- | --- |
 | `action_id` | `str` | *(blank)* | Action ID |
-| `area` | `str` | *(blank)* | Planning area (Schedule, Levelling, Materials, Staffing, Quality, ERP) |
+| `area` | `str` | *(blank)* | Planning area |
 | `order_id` | `str` | *(blank)* | Related order or work centre |
 | `action` | `str` | *(blank)* | Action description |
 | `owner` | `str` | *(blank)* | Person or role responsible |

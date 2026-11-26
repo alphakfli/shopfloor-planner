@@ -1,0 +1,2 @@
+override_id,order_id,wc_id,pinned_date,priority_rank,allow_overtime,note,active
+OVR-01,CO-2403,WC-03,2026-11-24,1,False,Example: Pin grocery rebrand channel letters first on Welding,False
