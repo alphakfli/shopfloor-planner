@@ -1,0 +1,35 @@
+product_family,seq,wc_id,operation,setup_hours,run_hours_per_unit,labour_hours_per_unit,transfer_batch_days
+Pylon Sign,10,WC-01,Structural CAD & CNC nesting,1.5,2.5,2.5,0
+Pylon Sign,20,WC-02,CNC sheet & extrusion cutting,2.0,5.5,5.5,0
+Pylon Sign,30,WC-03,Cabinet & steel mast welding,2.5,14.0,16.0,0
+Pylon Sign,40,WC-04,Primer & fluoropolymer powder coat,3.0,5.0,5.0,1
+Pylon Sign,50,WC-05,Day/night UV polycarbonate face print,2.0,4.5,4.0,0
+Pylon Sign,60,WC-06,LED light tray & driver wiring,1.5,7.5,8.0,0
+Pylon Sign,70,WC-07,Cabinet final assembly & UL hipot test,1.5,6.5,7.0,0
+Pylon Sign,80,WC-08,Heavy flatbed crating & load-out,1.0,3.0,3.5,0
+Channel Letters,10,WC-01,Letter vector path & coil program,1.0,1.0,1.0,0
+Channel Letters,20,WC-02,Laser acrylic & router aluminum backs,1.5,2.8,2.8,0
+Channel Letters,30,WC-03,Channel return bending & clinching,2.0,4.8,5.2,0
+Channel Letters,40,WC-04,Return trim & raceway spray coat,2.8,2.2,2.2,1
+Channel Letters,60,WC-06,LED module population & PSU wiring,1.2,3.8,4.2,0
+Channel Letters,70,WC-07,Halo face sealing & burn-in QA,1.0,2.6,2.8,0
+Channel Letters,80,WC-08,Template pack & palletize,0.8,1.2,1.4,0
+Digital Totem,10,WC-01,Enclosure sheet-metal unfold & CAM,1.5,2.0,2.0,0
+Digital Totem,20,WC-02,Precision laser cut & turret punch,2.0,5.0,5.0,0
+Digital Totem,30,WC-03,IP65 chassis TIG welding & grind,2.5,11.5,13.0,0
+Digital Totem,40,WC-04,Textured architectural powder coat,3.0,4.0,4.0,1
+Digital Totem,60,WC-06,"55-in LCD, thermal fan & PSU integration",2.0,8.5,9.0,0
+Digital Totem,70,WC-07,"24h optical, water-seal & dielectric QA",1.5,6.0,6.0,1
+Digital Totem,80,WC-08,Shock-mount vertical crating,1.0,2.5,3.0,0
+Retail Rollout,10,WC-01,Colour-profile RIP & imposition,1.2,0.25,0.25,0
+Retail Rollout,20,WC-02,High-speed flatbed contour routing,1.5,0.65,0.65,0
+Retail Rollout,50,WC-05,Large-format UV print & roll lamination,3.2,1.35,1.25,0
+Retail Rollout,70,WC-07,Snap-frame kitting & visual QC,1.0,0.55,0.65,0
+Retail Rollout,80,WC-08,Store-by-store split pack & label,0.8,0.35,0.45,0
+Wayfinding,10,WC-01,Sign schedule & tactile braille layout,1.2,0.9,0.9,0
+Wayfinding,20,WC-02,Extrusion mitre & acrylic routing,1.5,2.2,2.2,0
+Wayfinding,30,WC-03,Post & bracket fabrication,1.8,3.2,3.5,0
+Wayfinding,40,WC-04,Matte architectural coat,2.8,2.4,2.4,1
+Wayfinding,50,WC-05,Direct-to-substrate UV graphics & braille,2.4,2.6,2.4,0
+Wayfinding,70,WC-07,Blade assembly & hardware check,1.0,1.8,2.0,0
+Wayfinding,80,WC-08,Floor-by-floor pack & manifest,0.8,1.0,1.2,0

@@ -1,0 +1,991 @@
+"""ShopFloor Planner interactive dashboard.  Run:  streamlit run app/streamlit_app.py"""
+
+from __future__ import annotations
+
+import inspect
+import sys
+from dataclasses import replace as _replace
+from pathlib import Path
+
+# Allow running directly on Streamlit Community Cloud without prior pip install -e .
+_SRC = Path(__file__).resolve().parents[1] / "src"
+if _SRC.is_dir() and str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+
+import numpy as np
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+import streamlit as st
+
+from shopfloor.engine import Scenario, fmt_money, run
+from shopfloor.io import load_files, template_bytes, workbook_bytes
+from shopfloor.models import COMPLETED_STATUS, normalize
+from shopfloor.reports import excel_report, pdf_schedule_pack, powerquery_workbook, tier_board_pdf
+from shopfloor.sample import build_sample
+from shopfloor.scheduler import DISPATCH_RULES
+
+st.set_page_config(page_title="ShopFloor Planner — Make-to-Order Scheduling", page_icon="🏭", layout="wide")
+
+_DF_KW = {"width": "stretch"} if "width" in inspect.signature(st.dataframe).parameters else {"use_container_width": True}
+_PL_KW = {"width": "stretch"} if "width" in inspect.signature(st.plotly_chart).parameters else {"use_container_width": True}
+_BT_KW = {"width": "stretch"} if "width" in inspect.signature(st.download_button).parameters else {"use_container_width": True}
+
+NAVY, BLUE, TEAL, ORANGE, AMBER, RED, GREEN, MUTED, GRID = (
+    "#1B3B5A", "#2B6CB0", "#189AB4", "#DD6B20", "#D69E2E", "#C53030", "#1E8449", "#52606D", "#E2E8F0"
+)
+SCHED_COLOR = {
+    "On time": GREEN,
+    "At risk (<=2d buffer)": AMBER,
+    "Late": RED,
+    "Completed": "#94A3B8",
+}
+CTB_COLOR = {
+    "Ready now": GREEN,
+    "Ready by release": "#2ECC71",
+    "In progress": BLUE,
+    "Design hold": AMBER,
+    "Material delay": RED,
+    "Completed": "#94A3B8",
+}
+SEV_ICON = {"Critical": "🔴", "Warning": "🟠", "Info": "🔵"}
+RAG_BADGE = {"Green": "🟢 Green", "Amber": "🟠 Amber", "Red": "🔴 Red"}
+
+st.markdown(
+    """<style>
+.block-container{padding-top:1.2rem;padding-bottom:2rem}
+div[data-testid="stMetricValue"]{font-size:1.5rem}
+div[data-testid="stMetricLabel"] p{font-size:.82rem;color:#52606D}
+.sqdcc-card{border:1px solid #D9E2EC;border-radius:8px;padding:10px 12px;background:#FFFFFF;height:100%}
+.sqdcc-green{border-top:5px solid #1E8449}
+.sqdcc-amber{border-top:5px solid #D69E2E}
+.sqdcc-red{border-top:5px solid #C53030}
+</style>""",
+    unsafe_allow_html=True,
+)
+
+
+@st.cache_data(show_spinner=False)
+def _get_sample():
+    return build_sample()
+
+
+@st.cache_data(show_spinner=False)
+def _parse_uploads(files: tuple[tuple[str, bytes], ...]):
+    return load_files(dict(files))
+
+
+def _style_fig(fig: go.Figure, height: int = 340, **kw) -> go.Figure:
+    fig.update_layout(
+        height=height,
+        margin=dict(l=10, r=12, t=36, b=12),
+        plot_bgcolor="#FFFFFF",
+        paper_bgcolor="rgba(0,0,0,0)",
+        font=dict(size=12, color="#142026"),
+        legend=dict(orientation="h", y=1.11, x=0, title=None),
+        hoverlabel=dict(bgcolor="white"),
+        **kw,
+    )
+    fig.update_xaxes(linecolor=GRID, gridcolor="#F1F5F9")
+    fig.update_yaxes(gridcolor=GRID, zeroline=False)
+    return fig
+
+
+def show_table(df: pd.DataFrame, config: dict | None = None, **kw) -> None:
+    if df is None or df.empty:
+        st.caption("No records to display.")
+        return
+    disp = df.copy()
+    for col in disp.columns:
+        if pd.api.types.is_datetime64_any_dtype(disp[col].dtype):
+            disp[col] = disp[col].dt.strftime("%Y-%m-%d").fillna("")
+    cfg = {
+        c: st.column_config.Column(
+            c.replace("_", " ")
+            .capitalize()
+            .replace(" pct", " %")
+            .replace("Wc ", "WC ")
+            .replace("Po ", "PO ")
+            .replace("Otd", "OTD")
+            .replace("Fpy", "FPY")
+            .replace("Ctb", "Gate")
+            .replace("Erp", "ERP")
+        )
+        for c in disp.columns
+    }
+    if config:
+        cfg.update(config)
+    st.dataframe(disp, hide_index=True, column_config=cfg, **_DF_KW, **kw)
+
+
+# ---------------- Sidebar Controls ----------------
+if "sf_rule" not in st.session_state:
+    st.session_state["sf_rule"] = "Priority then Due Date"
+    st.session_state["sf_level"] = False
+    st.session_state["sf_batch"] = False
+    st.session_state["sf_rebal"] = False
+    st.session_state["sf_ot"] = 0
+    st.session_state["sf_sub"] = False
+    st.session_state["sf_exp"] = False
+
+with st.sidebar:
+    st.header("1. Data Source")
+    src_mode = st.radio("Source", ["Sample company", "Upload Excel or CSV"], label_visibility="collapsed")
+    issues = []
+    if src_mode == "Sample company":
+        data = _get_sample()
+        st.caption(
+            "**Northstar Custom Signs & Graphics** (fictional make-to-order plant): "
+            "16 open customer orders, 3-level BOMs, 12 suppliers, 8 work centres, 28 operators."
+        )
+    else:
+        uploads = st.file_uploader(
+            "Upload one `.xlsx` workbook or multiple `.csv` tables",
+            type=["xlsx", "xlsm", "csv"],
+            accept_multiple_files=True,
+        )
+        st.download_button("Download blank .xlsx template", template_bytes(), "shopfloor_template.xlsx", **_BT_KW)
+        if not uploads:
+            st.info("Upload a workbook/CSVs to begin, or switch back to **Sample company**.")
+            st.stop()
+        data, issues = _parse_uploads(tuple((u.name, u.getvalue()) for u in uploads))
+        if any(i.severity == "error" for i in issues):
+            st.error("Uploaded data has schema errors. Check the **Data & exports** tab.")
+
+    # Session-persistent editable tables (Action Log & Countermeasures)
+    dkey = "sample" if src_mode == "Sample company" else "|".join(sorted(u.name for u in uploads))
+    if st.session_state.get("sf_data_key") != dkey:
+        st.session_state["sf_data_key"] = dkey
+        st.session_state["sf_actions"] = data.actions.copy()
+        st.session_state["sf_cm"] = data.countermeasures.copy()
+    data = _replace(
+        data,
+        actions=normalize("actions", st.session_state["sf_actions"]),
+        countermeasures=normalize("countermeasures", st.session_state["sf_cm"]),
+    )
+
+    st.header("2. Levelling & Balancing")
+    p_cols = st.columns(3)
+    if p_cols[0].button("Base", help="Reset to unlevelled baseline", **_BT_KW):
+        st.session_state["sf_rule"] = "Priority then Due Date"
+        st.session_state["sf_level"] = False
+        st.session_state["sf_batch"] = False
+        st.session_state["sf_rebal"] = False
+        st.session_state["sf_ot"] = 0
+        st.session_state["sf_sub"] = False
+        st.session_state["sf_exp"] = False
+    if p_cols[1].button("$0 Lean", help="Enable Load Levelling + Colour Batching + Crew Rebalance ($0 extra cost)", **_BT_KW):
+        st.session_state["sf_rule"] = "Priority then Due Date"
+        st.session_state["sf_level"] = True
+        st.session_state["sf_batch"] = True
+        st.session_state["sf_rebal"] = True
+        st.session_state["sf_ot"] = 0
+        st.session_state["sf_sub"] = False
+        st.session_state["sf_exp"] = False
+    if p_cols[2].button("Recover", help="Full recovery: Lean levers + Expedite POs + Targeted OT + Subcontract", **_BT_KW):
+        st.session_state["sf_rule"] = "Critical Ratio (CR)"
+        st.session_state["sf_level"] = True
+        st.session_state["sf_batch"] = True
+        st.session_state["sf_rebal"] = True
+        st.session_state["sf_ot"] = 75
+        st.session_state["sf_sub"] = True
+        st.session_state["sf_exp"] = True
+
+    rule = st.selectbox("Dispatch sequence rule", list(DISPATCH_RULES), key="sf_rule")
+    lvl_load = st.checkbox(
+        "Level flexible slack jobs ($0)",
+        key="sf_level",
+        help="Pace Priority 3+ jobs with >=7 workdays slack out of Weeks 1-2 to clear bottleneck queues.",
+    )
+    batch_set = st.checkbox(
+        "Batch colour / setup campaigns ($0)",
+        key="sf_batch",
+        help="Group matching powder-coat colours & UV print families to cut setup hours by up to 65%.",
+    )
+    rebal_ops = st.checkbox(
+        "Rebalance cross-trained crew ($0)",
+        key="sf_rebal",
+        help="Transfer Level-3 cross-trained operators from surplus cells to short/bottleneck cells.",
+    )
+
+    st.header("3. Paid Trade-Off Levers")
+    ot_cap = st.slider(
+        "Bottleneck overtime cap (%)",
+        0,
+        100,
+        step=15,
+        key="sf_ot",
+        help="Percentage of weekly overtime ceiling unlocked when regular hours fill up.",
+    )
+    sub_ovf = st.checkbox(
+        "Subcontract overflow steps",
+        key="sf_sub",
+        help="Offload excess CNC, Welding, Powder, or UV Print hours to outside vendors when due dates are threatened.",
+    )
+    exp_pos = st.checkbox(
+        "Expedite gating long-lead POs",
+        key="sf_exp",
+        help="Pay air-freight / rush supplier fees on expeditable open POs to pull material-ready dates forward.",
+    )
+
+    st.header("4. Supply Risk What-If")
+    sup_names = data.supplier_names()
+    open_sups = sorted(set(data.purchase_orders["supplier_id"]) - {""})
+    slip_sup = st.selectbox(
+        "Supplier slips (+) or recovers (-)",
+        ["(none)"] + open_sups,
+        format_func=lambda x: x if x == "(none)" else f"{x} {sup_names.get(x, '')}",
+    )
+    slip_days = 0
+    if slip_sup != "(none)":
+        slip_days = st.slider("Supplier shift (days)", -14, 30, 10, 1)
+    pdays = st.slider(
+        "Past-due POs arrive in (days)",
+        1,
+        25,
+        int(data.settings.past_due_arrival_days),
+    )
+
+    scen_parts: list[str] = []
+    if rule != "Priority then Due Date":
+        scen_parts.append(rule.split(" (")[0])
+    if lvl_load:
+        scen_parts.append("Levelled")
+    if batch_set:
+        scen_parts.append("Campaign-Batched")
+    if rebal_ops:
+        scen_parts.append("Crew-Rebalanced")
+    if ot_cap > 0:
+        scen_parts.append(f"OT {ot_cap}%")
+    if sub_ovf:
+        scen_parts.append("Subcontract")
+    if exp_pos:
+        scen_parts.append("Expedited POs")
+    if slip_days:
+        scen_parts.append(f"{slip_sup} {slip_days:+d}d")
+    if pdays != data.settings.past_due_arrival_days:
+        scen_parts.append(f"Past-due {pdays}d")
+
+    scen_name = "Scenario: " + " + ".join(scen_parts) if scen_parts else "Base case"
+    scen = Scenario(
+        name=scen_name,
+        dispatch_rule=rule,
+        level_load=lvl_load,
+        batch_setups=batch_set,
+        rebalance_operators=rebal_ops,
+        overtime_cap_pct=float(ot_cap),
+        subcontract_overflow=sub_ovf,
+        expedite_pos=exp_pos,
+        supplier_delay={slip_sup: slip_days} if slip_days else {},
+        past_due_arrival_days=pdays,
+    )
+    st.caption("Open-source MIT licence · Built for MTO Production Managers, Supervisors & Schedulers.")
+
+# ---------------- Run Engine ----------------
+try:
+    res = run(data, scen)
+    base_res = run(data) if scen.name != "Base case" else res
+except Exception as exc:
+    st.error(f"Planner calculation failed: {exc}")
+    st.stop()
+
+S, B = res.summary(), base_res.summary()
+s = res.settings
+cur = s.currency
+
+
+def _delta(key: str, fmt=lambda v: f"{v:+,.0f}") -> str | None:
+    if scen.name == "Base case":
+        return None
+    dv = float(S[key]) - float(B[key])
+    if abs(dv) < 1e-6:
+        return None
+    return fmt(dv)
+
+
+# ---------------- Header & Executive KPIs ----------------
+st.title("ShopFloor Planner")
+st.caption(
+    f"**{s.company}** · Snapshot {s.as_of_date:%A %d %b %Y} · Horizon {s.horizon_weeks} weeks · **{scen.name}**"
+)
+
+kcols = st.columns(6)
+kcols[0].metric(
+    "On-time delivery (OTD)",
+    f"{S['otd_pct']:.1f}%",
+    _delta("otd_pct", lambda v: f"{v:+.1f}%"),
+    help=f"{S['orders_on_time']} of {S['active_orders']} active orders finish on or before due date (target {s.target_otd_pct:.0f}%).",
+)
+kcols[1].metric(
+    "Late customer orders",
+    f"{S['orders_late']} ({S['total_late_days']}d)",
+    _delta("orders_late", lambda v: f"{v:+.0f} jobs"),
+    delta_color="inverse",
+    help="Active make-to-order jobs scheduled to finish after customer due date.",
+)
+kcols[2].metric(
+    "Penalty exposure",
+    fmt_money(S["penalty_exposure"], cur),
+    _delta("penalty_exposure", lambda v: fmt_money(v, cur)),
+    delta_color="inverse",
+    help=f"Contract late-delivery liquidated damages at risk (Revenue on late jobs: {fmt_money(S['revenue_at_risk'], cur)}).",
+)
+kcols[3].metric(
+    "Peak bottleneck load",
+    f"{S['peak_util_pct']:.0f}%",
+    _delta("peak_util_pct", lambda v: f"{v:+.0f}%"),
+    delta_color="inverse",
+    help=f"Highest weekly utilization in next 4 weeks ({S['peak_bottleneck']}); warning threshold {s.max_util_pct:.0f}%.",
+)
+kcols[4].metric(
+    "Scenario extra spend",
+    fmt_money(S["incremental_cost"], cur),
+    _delta("incremental_cost", lambda v: fmt_money(v, cur)),
+    delta_color="inverse",
+    help="Combined overtime cost + subcontract premium + PO expedite fees above regular straight-time operations.",
+)
+kcols[5].metric(
+    "Critical alerts",
+    str(S["alerts_critical"]),
+    _delta("alerts_critical", lambda v: f"{v:+.0f}"),
+    delta_color="inverse",
+    help=f"{S['alerts_total']} total alerts across schedule, release gates, materials, capacity, SQDCC, and ERP.",
+)
+
+tabs = st.tabs(
+    [
+        "Overview",
+        "Master Schedule & Gantt",
+        "Levelling & Trade-offs",
+        "BOM, MRP & Long-Lead",
+        "Daily Shop Floor (SQDCC)",
+        "Workforce & ERP Hygiene",
+        "Alerts & Action Log",
+        "Data & Exports",
+    ]
+)
+
+# ==============================================================================
+# TAB 0: OVERVIEW
+# ==============================================================================
+with tabs[0]:
+    c_left, c_right = st.columns([1.08, 1.0])
+    with c_left:
+        st.subheader("Customer order delivery & release readiness")
+        act_ords = res.schedule.orders[res.schedule.orders["status"] != COMPLETED_STATUS]
+        s_order = ["Late", "At risk (<=2d buffer)", "On time"]
+        s_cnt = act_ords["schedule_status"].value_counts().reindex(s_order).fillna(0).astype(int)
+        fig_s = go.Figure(
+            go.Bar(
+                x=s_cnt.values,
+                y=s_cnt.index,
+                orientation="h",
+                marker_color=[SCHED_COLOR[k] for k in s_cnt.index],
+                text=s_cnt.values,
+                textposition="outside",
+                hovertemplate="%{y}: %{x} orders<extra></extra>",
+            )
+        )
+        fig_s.update_yaxes(autorange="reversed")
+        fig_s.update_xaxes(visible=False, range=[0, max(1, int(s_cnt.max())) * 1.22])
+        st.plotly_chart(_style_fig(fig_s, 200, showlegend=False), **_PL_KW)
+
+        st.subheader("4-week work centre load vs effective capacity")
+        lb = res.levelling.line_balance
+        if not lb.empty:
+            fig_lb = go.Figure()
+            fig_lb.add_bar(
+                name="Scheduled in-house (h)",
+                x=lb["wc_id"] + " " + lb["work_center"].str.slice(0, 14),
+                y=lb["inhouse_4wk"],
+                marker_color=[RED if u > s.max_util_pct else (AMBER if u > 82 else BLUE) for u in lb["peak_week_util_pct"]],
+                text=[f"{u:.0f}% pk" for u in lb["peak_week_util_pct"]],
+                textposition="outside",
+            )
+            fig_lb.add_scatter(
+                name="4-wk Effective Capacity (h)",
+                x=lb["wc_id"] + " " + lb["work_center"].str.slice(0, 14),
+                y=lb["cap_4wk"],
+                mode="markers+lines",
+                line=dict(color=NAVY, width=2, dash="dash"),
+                marker=dict(size=7, color=NAVY),
+            )
+            st.plotly_chart(_style_fig(fig_lb, 285), **_PL_KW)
+
+    with c_right:
+        tm = res.levelling.tradeoff_matrix
+        if not tm.empty:
+            best_z = tm[tm["option"] == res.levelling.best_zero_cost_option]
+            best_r = tm[tm["option"] == res.levelling.best_roi_option]
+            bz_txt = (
+                f"**{best_z.iloc[0]['option']}** raises OTD to **{best_z.iloc[0]['otd_pct']:.1f}%** at **{cur}0** extra spend"
+                if not best_z.empty
+                else ""
+            )
+            br_txt = (
+                f"**{best_r.iloc[0]['option']}** achieves **{best_r.iloc[0]['otd_pct']:.1f}% OTD** with **{fmt_money(best_r.iloc[0]['net_benefit'], cur)}** net penalty savings"
+                if not best_r.empty
+                else ""
+            )
+            st.info(f"💡 **Interactive Trade-Off Advisor:** {bz_txt}. {br_txt}. Try the **$0 Lean** or **Recover** preset in the sidebar!")
+
+        st.subheader("Priority schedule & shop-floor alerts")
+        for a in res.alerts.head(8).itertuples():
+            st.markdown(
+                f"{SEV_ICON.get(a.severity, '⚪')} **{a.area} · {a.reference}** — {a.message}  \n"
+                f"<span style='color:{MUTED};font-size:0.88rem'>→ {a.suggested_action} <i>({a.owner})</i></span>",
+                unsafe_allow_html=True,
+            )
+        st.caption(f"Showing top 8 of {len(res.alerts)} alerts. Open **Alerts & Action Log** to filter or assign.")
+
+    m4 = st.columns(4)
+    m4[0].metric("Clear-to-release orders", f"{S['orders_ready']} of {S['active_orders']}")
+    m4[1].metric("Line balance efficiency", f"{S['balance_efficiency_pct']:.1f}%", _delta("balance_efficiency_pct", lambda v: f"{v:+.1f}%"))
+    m4[2].metric("Today's SQDCC attainment", f"{S['attainment_today_pct']:.1f}%", help=f"Target >= {s.target_attainment_pct:.0f}%")
+    m4[3].metric("Today's first-pass yield", f"{S['fpy_today_pct']:.1f}%", help=f"Target >= {s.target_fpy_pct:.0f}%")
+
+# ==============================================================================
+# TAB 1: MASTER SCHEDULE & GANTT
+# ==============================================================================
+with tabs[1]:
+    g_ctrl1, g_ctrl2 = st.columns([1.2, 2.0])
+    g_mode = g_ctrl1.radio(
+        "Gantt grouping",
+        ["By Customer Order", "By Work Centre (Campaign View)"],
+        horizontal=True,
+    )
+    fam_filter = g_ctrl2.multiselect(
+        "Filter product families",
+        sorted(res.schedule.orders["product_family"].unique()),
+        default=[],
+        placeholder="All product families",
+    )
+
+    ops_df = res.schedule.operations.copy()
+    ords_disp = res.schedule.orders[res.schedule.orders["status"] != COMPLETED_STATUS].copy()
+    if fam_filter:
+        ops_df = ops_df[ops_df["product_family"].isin(fam_filter)]
+        ords_disp = ords_disp[ords_disp["product_family"].isin(fam_filter)]
+
+    if not ops_df.empty:
+        if g_mode == "By Customer Order":
+            fig_g = px.timeline(
+                ops_df,
+                x_start="start_date",
+                x_end="finish_date",
+                y="order_id",
+                color="work_center",
+                hover_data=["customer", "operation", "colour_group", "setup_hours", "run_hours", "overtime_hours", "subcontract_hours"],
+                color_discrete_sequence=px.colors.qualitative.Safe,
+            )
+            # Overlay customer due dates as red diamonds
+            due_pts = ords_disp[["order_id", "due_date", "customer"]].dropna()
+            fig_g.add_scatter(
+                x=due_pts["due_date"],
+                y=due_pts["order_id"],
+                mode="markers",
+                name="Customer Due Date",
+                marker=dict(symbol="diamond", size=9, color=RED, line=dict(width=1, color="white")),
+                hovertemplate="<b>%{y}</b> Due Date: %{x|%d %b %Y}<extra></extra>",
+            )
+            fig_g.update_yaxes(autorange="reversed", title=None)
+        else:
+            ops_df["wc_label"] = ops_df["wc_id"] + " " + ops_df["work_center"]
+            fig_g = px.timeline(
+                ops_df.sort_values("wc_id"),
+                x_start="start_date",
+                x_end="finish_date",
+                y="wc_label",
+                color="colour_group",
+                text="order_id",
+                hover_data=["order_id", "customer", "product_family", "operation", "setup_hours", "run_hours", "campaign_saved"],
+                color_discrete_map={
+                    "Midnight Navy": "#1E3A8A",
+                    "Forest Green": "#15803D",
+                    "Transit Slate": "#475569",
+                    "Warm Espresso": "#92400E",
+                    "Crimson Red": "#B91C1C",
+                    "Standard White": "#0284C7",
+                },
+            )
+            fig_g.update_yaxes(autorange="reversed", title=None)
+
+        fig_g.add_vline(x=pd.Timestamp(s.as_of_date).timestamp() * 1000, line_dash="dot", line_color=NAVY)
+        st.plotly_chart(_style_fig(fig_g, 460), **_PL_KW)
+
+    st.subheader("Master make-to-order schedule & job release gate")
+    cols_sched = [
+        "order_id", "customer", "project_name", "product_family", "colour_group", "qty", "priority",
+        "status", "ctb_status", "release_gate_date", "scheduled_start", "scheduled_finish",
+        "due_date", "slack_days", "levelled_days", "total_hours", "setup_hours",
+        "overtime_hours", "schedule_status", "bottleneck_wc", "gating_factor", "penalty_exposure",
+    ]
+    show_table(
+        ords_disp[cols_sched],
+        config={
+            "penalty_exposure": st.column_config.NumberColumn(f"Penalty risk ({cur})", format=f"{cur}%,.0f"),
+            "slack_days": st.column_config.NumberColumn("Slack (d)", format="%+d"),
+            "levelled_days": st.column_config.NumberColumn("Levelled shift (d)", format="+%d"),
+        },
+    )
+
+# ==============================================================================
+# TAB 2: LEVELLING, BALANCING & TRADE-OFFS
+# ==============================================================================
+with tabs[2]:
+    st.subheader("Interactive Load Levelling, Line Balancing & Multi-Option Trade-Offs")
+    t_col1, t_col2 = st.columns([1.05, 1.0])
+
+    with t_col1:
+        wc_list = ["All Work Centres (Utilization Heatmap)"] + [
+            f"{r.wc_id} — {r.name}" for r in data.work_centers.itertuples()
+        ]
+        sel_wc = st.selectbox("Inspect weekly capacity vs load", wc_list)
+        wk_cur = res.schedule.weekly_wc_load
+        wk_base = base_res.schedule.weekly_wc_load
+
+        if sel_wc.startswith("All"):
+            piv_u = wk_cur.pivot_table(
+                index="wc_id", columns="week_label", values="utilization_vs_eff_pct", sort=False
+            )
+            piv_u.index = [f"{w} {data.wc_names().get(w, '')[:18]}" for w in piv_u.index]
+            fig_hm = px.imshow(
+                piv_u,
+                text_auto=".0f",
+                aspect="auto",
+                color_continuous_scale=[(0.0, "#EFF6FF"), (0.65, "#93C5FD"), (0.9, "#FDE68A"), (1.0, "#F87171")],
+                zmin=0,
+                zmax=125,
+                labels=dict(x="Week starting", y="Work Centre", color="Util %"),
+            )
+            st.plotly_chart(_style_fig(fig_hm, 330), **_PL_KW)
+        else:
+            wid = sel_wc.split(" — ")[0]
+            c_sub = wk_cur[wk_cur["wc_id"] == wid]
+            b_sub = wk_base[wk_base["wc_id"] == wid]
+            fig_wc = go.Figure()
+            if scen.name != "Base case":
+                fig_wc.add_bar(
+                    name="Base Case Load (h)",
+                    x=b_sub["week_label"],
+                    y=b_sub["scheduled_inhouse_hours"],
+                    marker_color="#CBD5E1",
+                )
+            fig_wc.add_bar(
+                name="Active Scenario Load (h)",
+                x=c_sub["week_label"],
+                y=c_sub["scheduled_inhouse_hours"],
+                marker_color=BLUE,
+            )
+            fig_wc.add_scatter(
+                name="Regular Capacity (h)",
+                x=c_sub["week_label"],
+                y=c_sub["regular_capacity"],
+                mode="lines+markers",
+                line=dict(color=GREEN, width=2, dash="dot"),
+            )
+            fig_wc.add_scatter(
+                name="Effective Capacity w/ OT & Rebalance (h)",
+                x=c_sub["week_label"],
+                y=c_sub["effective_capacity"],
+                mode="lines+markers",
+                line=dict(color=NAVY, width=2.5),
+            )
+            st.plotly_chart(_style_fig(fig_wc, 330, barmode="group"), **_PL_KW)
+
+    with t_col2:
+        st.markdown("**Cost vs. On-Time Delivery Trade-Off Frontier (7 Simulated Strategies)**")
+        tm = res.levelling.tradeoff_matrix
+        if not tm.empty:
+            fig_tf = go.Figure()
+            fig_tf.add_scatter(
+                x=tm["incremental_cost"],
+                y=tm["otd_pct"],
+                mode="markers+text",
+                text=[opt.split(".")[0] for opt in tm["option"]],
+                textposition="top center",
+                marker=dict(
+                    size=np.clip(tm["otd_pct"] / 4.2, 14, 28),
+                    color=[
+                        GREEN if "Best" in t or "Highest" in t else (BLUE if "Max" in t else ORANGE)
+                        for t in tm["recommendation_tag"]
+                    ],
+                    line=dict(width=1.5, color="white"),
+                ),
+                customdata=np.stack(
+                    [tm["option"], tm["late_orders"], tm["peak_util_pct"], tm["net_benefit"], tm["recommendation_tag"]],
+                    axis=-1,
+                ),
+                hovertemplate=(
+                    "<b>%{customdata[0]}</b><br>"
+                    f"Extra Cost: {cur}%{{x:,.0f}}<br>"
+                    "OTD: %{y:.1f}% (Late jobs: %{customdata[1]})<br>"
+                    "Peak Bottleneck Util: %{customdata[2]:.0f}%<br>"
+                    f"Net Penalty Benefit: {cur}%{{customdata[3]:+,.0f}}<br>"
+                    "<i>%{customdata[4]}</i><extra></extra>"
+                ),
+            )
+            fig_tf.add_hline(y=s.target_otd_pct, line_dash="dash", line_color=GREEN, annotation_text=f"OTD Target {s.target_otd_pct:.0f}%")
+            fig_tf.update_xaxes(title=f"Incremental Spend ({cur}: OT + Expedite + Subcontract)")
+            fig_tf.update_yaxes(title="Customer On-Time Delivery (%)", range=[max(40, float(tm["otd_pct"].min()) - 8), 105])
+            st.plotly_chart(_style_fig(fig_tf, 330, showlegend=False), **_PL_KW)
+
+    st.markdown("#### Side-by-Side Strategy Trade-Off Matrix")
+    show_table(
+        res.levelling.tradeoff_matrix,
+        config={
+            "expedite_cost": st.column_config.NumberColumn(f"Expedite ({cur})", format=f"{cur}%,.0f"),
+            "incremental_cost": st.column_config.NumberColumn(f"Extra cost ({cur})", format=f"{cur}%,.0f"),
+            "penalty_exposure": st.column_config.NumberColumn(f"Penalty left ({cur})", format=f"{cur}%,.0f"),
+            "penalties_avoided": st.column_config.NumberColumn(f"Penalties saved ({cur})", format=f"{cur}%,.0f"),
+            "net_benefit": st.column_config.NumberColumn(f"Net financial gain ({cur})", format=f"{cur}%+,.0f"),
+        },
+    )
+
+    st.markdown("#### Concrete Levelling, Campaign Batching & Crew Rebalancing Suggestions")
+    sub_a, sub_b, sub_c = st.tabs(
+        [
+            f"1. Load Levelling Candidates ({len(res.levelling.levelling_candidates)})",
+            f"2. Colour / Setup Campaigns ({len(res.levelling.campaign_batches)})",
+            f"3. Cross-Trained Crew Moves ({len(res.levelling.rebalance_moves)})",
+        ]
+    )
+    with sub_a:
+        st.caption("Flexible Priority 3+ orders with ample slack that can shift out of Weeks 1–2 without risking their due dates:")
+        show_table(res.levelling.levelling_candidates)
+    with sub_b:
+        st.caption("Open customer orders sharing powder-coat colour or print media families — running them back-to-back slashes wash/re-tool setup hours:")
+        show_table(res.levelling.campaign_batches)
+    with sub_c:
+        st.caption("Qualified Level 3+ cross-trained operators available on the same shift to relieve short or overloaded work centres at $0 overtime cost:")
+        show_table(res.levelling.rebalance_moves)
+
+    st.markdown("#### Order-by-Order Recovery & Trade-Off Prescriptions (Baseline Late / Tight Orders)")
+    show_table(
+        res.levelling.order_prescriptions,
+        config={
+            "penalty_at_risk": st.column_config.NumberColumn(f"Penalty at risk ({cur})", format=f"{cur}%,.0f"),
+            "est_action_cost": st.column_config.NumberColumn(f"Est. lever cost ({cur})", format=f"{cur}%,.0f"),
+        },
+    )
+
+# ==============================================================================
+# TAB 3: BOM, MRP & LONG-LEAD PARTS
+# ==============================================================================
+with tabs[3]:
+    st.subheader("Multi-Level BOM Clear-to-Build, Long-Lead Radar & Supplier PO Exceptions")
+    b_top1, b_top2 = st.columns([1.0, 2.2])
+    open_ids = [
+        r.order_id
+        for r in res.mrp.order_readiness.itertuples()
+        if r.status not in (COMPLETED_STATUS, "In progress")
+    ]
+    sel_ord = b_top1.selectbox(
+        "Inspect exploded multi-level BOM for order",
+        open_ids,
+        format_func=lambda oid: f"{oid} — {data.orders.set_index('order_id').loc[oid, 'customer']}",
+    )
+    if sel_ord:
+        rd_row = res.mrp.order_readiness.set_index("order_id").loc[sel_ord]
+        b_top2.markdown(
+            f"**{sel_ord} ({rd_row['project_name']})** · Top item `{rd_row['item_id']}` x `{rd_row['qty']:.0f}`  \n"
+            f"Gate status: **{rd_row['ctb_status']}** · Material ready: **{rd_row['material_ready_date']:%d %b %Y}** · "
+            f"Gating factor: **{rd_row['gating_factor']}** · Rolled material cost: **{fmt_money(rd_row['material_cost'], cur)}**"
+        )
+        ord_reqs = res.mrp.requirements[res.mrp.requirements["order_id"] == sel_ord].copy()
+        if not ord_reqs.empty:
+            ord_reqs["bom_level"] = ord_reqs["level"].map(lambda lv: "  " * (int(lv) - 1) + f"L{lv}")
+            cols_r = [
+                "bom_level", "parent_item", "item_id", "description", "item_type",
+                "gross_qty", "covered_stock", "covered_po", "short_qty", "need_date", "ready_date", "status", "gating_source",
+            ]
+            show_table(ord_reqs[cols_r])
+
+    m_sub1, m_sub2, m_sub3, m_sub4 = st.tabs(
+        [
+            f"Shortages & Late Parts ({len(res.mrp.shortages)})",
+            f"Long-Lead Radar ({len(res.mrp.long_lead_radar)})",
+            f"PO Exception Messages ({len(res.mrp.po_exceptions)})",
+            f"Suppliers ({len(res.mrp.supplier_summary)})",
+        ]
+    )
+    with m_sub1:
+        show_table(res.mrp.shortages)
+    with m_sub2:
+        show_table(
+            res.mrp.long_lead_radar,
+            config={"expedite_fee": st.column_config.NumberColumn(f"Expedite fee ({cur})", format=f"{cur}%,.0f")},
+        )
+    with m_sub3:
+        show_table(
+            res.mrp.po_exceptions,
+            config={
+                "line_value": st.column_config.NumberColumn(f"PO value ({cur})", format=f"{cur}%,.0f"),
+                "expedite_cost": st.column_config.NumberColumn(f"Expedite fee ({cur})", format=f"{cur}%,.0f"),
+            },
+        )
+    with m_sub4:
+        show_table(
+            res.mrp.supplier_summary,
+            config={"open_po_value": st.column_config.NumberColumn(f"Open PO spend ({cur})", format=f"{cur}%,.0f")},
+        )
+
+# ==============================================================================
+# TAB 4: DAILY SHOP FLOOR & SQDCC
+# ==============================================================================
+with tabs[4]:
+    ops = res.shop_ops
+    st.subheader(f"Tier 1 / Tier 2 Daily SQDCC Management Board — {ops.today:%A %d %b %Y} ({s.shop_now_hour:.0f}:00)")
+    sq_cols = st.columns(5)
+    for idx, row in enumerate(ops.sqdcc_board.itertuples()):
+        cls = "sqdcc-green" if row.status == "Green" else ("sqdcc-amber" if row.status == "Amber" else "sqdcc-red")
+        sq_cols[idx].markdown(
+            f"<div class='sqdcc-card {cls}'>"
+            f"<div style='font-weight:700;font-size:0.95rem;color:{NAVY}'>{row.pillar} · {RAG_BADGE[row.status]}</div>"
+            f"<div style='font-size:1.22rem;font-weight:700;margin:4px 0'>{row.actual}</div>"
+            f"<div style='font-size:0.78rem;color:{MUTED}'>Target: {row.target}</div>"
+            f"<div style='font-size:0.8rem;margin-top:6px'>{row.highlight}</div>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+
+    st.write("")
+    st.markdown("#### Today's Shift Execution by Work Centre")
+    show_table(ops.today_wc)
+
+    ch1, ch2, ch3 = st.columns(3)
+    with ch1:
+        st.markdown("**Today's Cumulative Output by Hour**")
+        if not ops.hourly_cum.empty:
+            hr_tot = ops.hourly_cum.groupby("hour", as_index=False)[["planned_hours", "earned_hours"]].sum()
+            hr_tot["cum_plan"] = hr_tot["planned_hours"].cumsum()
+            hr_tot["cum_earn"] = hr_tot["earned_hours"].cumsum()
+            fig_hr = go.Figure()
+            fig_hr.add_scatter(x=hr_tot["hour"], y=hr_tot["cum_plan"], name="Planned (cum h)", line=dict(color=NAVY, dash="dash"))
+            fig_hr.add_scatter(x=hr_tot["hour"], y=hr_tot["cum_earn"], name="Earned (cum h)", line=dict(color=BLUE, width=3))
+            fig_hr.update_xaxes(title="Clock Hour")
+            st.plotly_chart(_style_fig(fig_hr, 260), **_PL_KW)
+    with ch2:
+        st.markdown("**10-Day Attainment & Productivity (%)**")
+        if not ops.daily_history.empty:
+            fig_hi = go.Figure()
+            fig_hi.add_scatter(x=ops.daily_history["date"], y=ops.daily_history["attainment_pct"], name="Attainment %", line=dict(color=BLUE, width=2.5))
+            fig_hi.add_scatter(x=ops.daily_history["date"], y=ops.daily_history["productivity_pct"], name="Productivity %", line=dict(color=TEAL, width=2))
+            fig_hi.add_hline(y=s.target_attainment_pct, line_dash="dot", line_color=GREEN)
+            st.plotly_chart(_style_fig(fig_hi, 260), **_PL_KW)
+    with ch3:
+        st.markdown("**Unplanned Downtime Pareto (10 Days)**")
+        if not ops.downtime_pareto.empty:
+            fig_dt = go.Figure()
+            fig_dt.add_bar(x=ops.downtime_pareto["wc_id"], y=ops.downtime_pareto["minutes"], name="Minutes", marker_color=ORANGE)
+            fig_dt.add_scatter(
+                x=ops.downtime_pareto["wc_id"],
+                y=ops.downtime_pareto["cum_pct"],
+                name="Cum %",
+                yaxis="y2",
+                line=dict(color=NAVY, width=2),
+            )
+            fig_dt.update_layout(yaxis2=dict(overlaying="y", side="right", range=[0, 105], showgrid=False))
+            st.plotly_chart(_style_fig(fig_dt, 260), **_PL_KW)
+
+    q_col1, q_col2 = st.columns([1.0, 1.25])
+    with q_col1:
+        st.markdown("#### Quality First-Pass Yield & Open CAPAs")
+        show_table(ops.open_capas[["event_id", "date", "wc_id", "order_id", "defect_type", "capa_status", "capa_owner", "root_cause"]])
+    with q_col2:
+        st.markdown("#### Editable Tier 2 Countermeasure Tracker")
+        cm_edit = st.data_editor(
+            st.session_state["sf_cm"],
+            num_rows="dynamic",
+            hide_index=True,
+            key="cm_editor_widget",
+            **_DF_KW,
+        )
+        if not cm_edit.equals(st.session_state["sf_cm"]):
+            st.session_state["sf_cm"] = cm_edit
+            st.rerun()
+
+# ==============================================================================
+# TAB 5: WORKFORCE, CROSS-TRAINING & ERP HYGIENE
+# ==============================================================================
+with tabs[5]:
+    w_left, w_right = st.columns([1.0, 1.15])
+    with w_left:
+        st.subheader("Shift Staffing vs Minimum Required")
+        show_table(res.shop_ops.shift_coverage)
+        st.subheader("High-ROI Cross-Training Plan (Level 1–2 → Level 3)")
+        st.caption("Prioritized trainees whose certification directly closes Afternoon/Day shift gaps or bottleneck queues:")
+        show_table(res.shop_ops.training_plan)
+
+    with w_right:
+        st.subheader("Operator × Work-Centre Competency Matrix (0–4)")
+        smat = res.shop_ops.skills_matrix
+        if not smat.empty:
+            wc_cols = list(data.work_centers["wc_id"])
+            z_vals = smat[wc_cols].values
+            y_lbls = [f"{r.operator_id} {r.name} ({r.shift[0]})" for r in smat.itertuples()]
+            fig_sk = px.imshow(
+                z_vals,
+                x=[f"{w} {data.wc_names().get(w, '')[:12]}" for w in wc_cols],
+                y=y_lbls,
+                text_auto=True,
+                aspect="auto",
+                color_continuous_scale=["#F8FAFC", "#FDE68A", "#93C5FD", "#34D399", "#059669"],
+                zmin=0,
+                zmax=4,
+                labels=dict(color="Skill"),
+            )
+            st.plotly_chart(_style_fig(fig_sk, 540), **_PL_KW)
+
+    st.subheader("ERP Transaction Hygiene & Manufacturing Variances")
+    st.caption(
+        f"Unposted completions, clock-out exceptions, and labour/scrap variances (items older than {s.erp_max_age_days} days flagged overdue):"
+    )
+    show_table(
+        res.shop_ops.erp_open,
+        config={"cost_var": st.column_config.NumberColumn(f"Dollar impact ({cur})", format=f"{cur}%,.0f")},
+    )
+
+# ==============================================================================
+# TAB 6: ALERTS & ACTION LOG
+# ==============================================================================
+with tabs[6]:
+    st.subheader("Prioritized Schedule, Material & Shop-Floor Alerts")
+    f1, f2, f3 = st.columns([1.0, 1.2, 1.2])
+    sev_f = f1.multiselect("Severity", ["Critical", "Warning", "Info"], default=["Critical", "Warning", "Info"])
+    area_opts = sorted(res.alerts["area"].unique()) if not res.alerts.empty else []
+    area_f = f2.multiselect("Area", area_opts, default=[])
+
+    al_view = res.alerts.copy()
+    if sev_f:
+        al_view = al_view[al_view["severity"].isin(sev_f)]
+    if area_f:
+        al_view = al_view[al_view["area"].isin(area_f)]
+
+    if f3.button("➕ Promote top Critical/Warning alerts to Action Log", **_BT_KW):
+        cur_acts = st.session_state["sf_actions"].copy()
+        existing_refs = set(zip(cur_acts["order_id"], cur_acts["area"], strict=False))
+        new_rows = []
+        nxt = len(cur_acts) + 1
+        for a in al_view[al_view["severity"].isin(["Critical", "Warning"])].head(8).itertuples():
+            if (a.reference, a.area) not in existing_refs:
+                new_rows.append(
+                    dict(
+                        action_id=f"ACT-{nxt:02d}",
+                        area=a.area,
+                        order_id=a.reference,
+                        action=a.suggested_action,
+                        owner=a.owner,
+                        due_date=a.due_date,
+                        status="Open",
+                        impact_note=a.message[:90],
+                    )
+                )
+                nxt += 1
+        if new_rows:
+            st.session_state["sf_actions"] = normalize("actions", pd.concat([cur_acts, pd.DataFrame(new_rows)], ignore_index=True))
+            st.rerun()
+
+    show_table(
+        al_view,
+        config={"financial_impact": st.column_config.NumberColumn(f"Exposure / value ({cur})", format=f"{cur}%,.0f")},
+    )
+
+    st.subheader("Daily / Weekly Production Meeting Action Log (Editable)")
+    act_edit = st.data_editor(
+        st.session_state["sf_actions"],
+        num_rows="dynamic",
+        hide_index=True,
+        key="actions_editor_widget",
+        **_DF_KW,
+    )
+    if not act_edit.equals(st.session_state["sf_actions"]):
+        st.session_state["sf_actions"] = act_edit
+        st.rerun()
+
+# ==============================================================================
+# TAB 7: DATA & EXPORTS
+# ==============================================================================
+with tabs[7]:
+    st.subheader("Reports & Data Exports")
+    st.caption("All exports reflect the currently active scenario and sidebar settings.")
+    e1, e2, e3, e4 = st.columns(4)
+    e1.download_button(
+        "📊 Formatted Excel Report (.xlsx)",
+        excel_report(res),
+        "shopfloor_schedule_report.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        **_BT_KW,
+    )
+    e2.download_button(
+        "📄 Schedule & Trade-Off Pack (.pdf)",
+        pdf_schedule_pack(res),
+        "shopfloor_schedule_pack.pdf",
+        mime="application/pdf",
+        **_BT_KW,
+    )
+    e3.download_button(
+        "📋 Tier 2 SQDCC Daily Board (.pdf)",
+        tier_board_pdf(res),
+        "shopfloor_tier2_sqdcc.pdf",
+        mime="application/pdf",
+        **_BT_KW,
+    )
+    e4.download_button(
+        "🔌 Power Query / Power BI (.xlsx)",
+        powerquery_workbook(res),
+        "shopfloor_powerquery_tables.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        **_BT_KW,
+    )
+
+    d1, d2, d3, d4 = st.columns(4)
+    d1.download_button(
+        "💾 Current Input Workbook (.xlsx)",
+        workbook_bytes(data),
+        "shopfloor_input_data.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        **_BT_KW,
+    )
+    d2.download_button(
+        "📝 Blank Input Template (.xlsx)",
+        template_bytes(),
+        "shopfloor_template.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        **_BT_KW,
+    )
+    d3.download_button(
+        "📑 Master Schedule (.csv)",
+        res.schedule.orders.to_csv(index=False).encode("utf-8"),
+        "master_schedule.csv",
+        mime="text/csv",
+        **_BT_KW,
+    )
+    d4.download_button(
+        "🚨 Alerts List (.csv)",
+        res.alerts.to_csv(index=False).encode("utf-8"),
+        "shopfloor_alerts.csv",
+        mime="text/csv",
+        **_BT_KW,
+    )
+
+    st.subheader("Data Health & Table Summary")
+    if issues:
+        for iss in issues:
+            if iss.severity == "error":
+                st.error(f"**{iss.table}**: {iss.message}")
+            else:
+                st.warning(f"**{iss.table}**: {iss.message}")
+    else:
+        st.success("All 17 input tables passed schema and referential checks with zero issues.")
+
+    cnt_rows = [
+        dict(table=tname, rows=len(getattr(data, tname)), columns=len(getattr(data, tname).columns))
+        for tname in (
+            "orders", "items", "bom", "suppliers", "purchase_orders", "work_centers",
+            "routings", "capacity_calendar", "operators", "skills", "shift_log",
+            "hourly_output", "quality_events", "safety_events", "erp_variances",
+            "countermeasures", "actions",
+        )
+    ]
+    show_table(pd.DataFrame(cnt_rows))

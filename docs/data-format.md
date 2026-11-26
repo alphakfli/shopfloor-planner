@@ -1,0 +1,264 @@
+# Data Format Reference
+
+ShopFloor Planner reads either **one multi-sheet `.xlsx` workbook** (one sheet per table below) or **a set of `.csv` files** named `orders.csv`, `items.csv`, `bom.csv`, etc.
+
+Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx template**) or generate one via `shopfloor template shopfloor_template.xlsx`.
+
+## `settings`
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `company` | `Northstar Custom Signs & Graphics` | Company or plant display name |
+| `as_of_date` | `2026-11-23` | Planning snapshot date (YYYY-MM-DD) |
+| `currency` | `$` | Currency symbol for cost and revenue displays |
+| `horizon_weeks` | `8` | Finite scheduling horizon in weeks |
+| `ot_multiplier` | `1.5` | Overtime cost multiplier vs base wage |
+| `subcontract_markup` | `1.35` | Subcontract rate multiplier when not specified |
+| `target_otd_pct` | `95.0` | Customer on-time delivery target (%) |
+| `target_fpy_pct` | `97.0` | First-pass yield quality target (%) |
+| `target_attainment_pct` | `95.0` | Daily schedule attainment target (%) |
+| `target_productivity_pct` | `96.0` | Earned vs actual labour productivity target (%) |
+| `max_util_pct` | `92.0` | Work centre overload warning threshold (%) |
+| `past_due_arrival_days` | `7` | Assumed days from today for past-due POs to arrive |
+| `erp_max_age_days` | `3` | Maximum age in days before an open ERP exception turns overdue |
+| `shop_day_start_hour` | `6.0` | Day shift start hour (24h) |
+| `shop_now_hour` | `12.0` | Current clock hour for intra-shift attainment |
+
+## `orders`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `order_id` | `str` | *(blank)* | Unique customer order / job number (e.g. CO-2401) |
+| `customer` | `str` | *(blank)* | Fictional customer account name |
+| `project_name` | `str` | *(blank)* | Short description of the make-to-order job |
+| `item_id` | `str` | *(blank)* | Top-level finished item ID in items |
+| `product_family` | `str` | *(blank)* | Routing family (Pylon Sign, Channel Letters, Digital Totem, Retail Rollout, Wayfinding) |
+| `colour_group` | `str` | `Standard White` | Coating / print setup family used to batch changeovers |
+| `qty` | `float` | `1.0` | Ordered quantity in finished units |
+| `priority` | `int` | `2` | 1 = Critical / Rush, 2 = High, 3 = Standard, 4 = Flexible |
+| `order_date` | `date` | *(blank)* | Date customer order was booked |
+| `design_ready_date` | `date` | *(blank)* | Date technical drawings / print proofs are approved |
+| `design_approved` | `bool` | `True` | True if engineering / artwork sign-off is complete |
+| `planned_release_date` | `date` | *(blank)* | Target date to release job traveller to shop floor |
+| `due_date` | `date` | *(blank)* | Customer required ship / installation date |
+| `sell_price` | `float` | `0.0` | Total contract sell value |
+| `penalty_per_day` | `float` | `0.0` | Late delivery liquidated damages or expedite risk per day late |
+| `status` | `str` | `Open` | Open | Released | In progress | Completed |
+| `from_seq` | `int` | `10` | Current routing sequence step (10 if not started; >10 if partially complete) |
+| `notes` | `str` | *(blank)* | Planner notes |
+
+## `items`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `item_id` | `str` | *(blank)* | Unique part or assembly ID |
+| `description` | `str` | *(blank)* | Part or sub-assembly description |
+| `item_type` | `str` | `Buy` | Make (in-house assembly) or Buy (purchased raw material / component) |
+| `uom` | `str` | `EA` | Unit of measure (EA, SET, SHEET, M, KIT) |
+| `lead_time_days` | `int` | `7` | Standard purchasing or sub-assembly lead time in calendar days |
+| `std_cost` | `float` | `0.0` | Standard unit cost (material cost for Buy; rolled or processing cost for Make) |
+| `on_hand` | `float` | `0.0` | Unrestricted stock currently in warehouse |
+| `safety_stock` | `float` | `0.0` | Target buffer stock for common / repeat items |
+| `long_lead` | `bool` | `False` | True if long-lead component requiring early procurement tracking |
+| `primary_supplier_id` | `str` | *(blank)* | Default supplier ID for Buy items |
+| `expedite_fee` | `float` | `0.0` | Typical air-freight / rush fee to pull in an unplaced order |
+| `expedite_save_days` | `int` | `0` | Days saved when expediting a new order |
+
+## `bom`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `parent_item` | `str` | *(blank)* | Parent Make item ID |
+| `component_item` | `str` | *(blank)* | Child Make or Buy component item ID |
+| `qty_per` | `float` | `1.0` | Net quantity required per 1 unit of parent |
+| `scrap_pct` | `float` | `0.0` | Expected process scrap allowance (%) |
+| `notes` | `str` | *(blank)* | BOM engineering note |
+
+## `suppliers`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `supplier_id` | `str` | *(blank)* | Unique supplier code |
+| `name` | `str` | *(blank)* | Fictional supplier name |
+| `category` | `str` | *(blank)* | Commodity category (Extrusions, LED & Power, Substrates, Coatings, Displays, Hardware) |
+| `country` | `str` | `CA` | Country code |
+| `lead_time_days` | `int` | `14` | Typical quoted lead time (days) |
+| `otd_pct` | `float` | `92.0` | Historical on-time delivery (%) |
+| `quality_ppm` | `float` | `800.0` | Defective parts per million |
+| `expedite_capable` | `bool` | `True` | Whether supplier supports rush / expedite slots |
+| `payment_terms` | `str` | `Net 45` | Standard payment terms |
+
+## `purchase_orders`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `po_number` | `str` | *(blank)* | Purchase order number |
+| `po_line` | `int` | `1` | PO line number |
+| `supplier_id` | `str` | *(blank)* | Supplier ID |
+| `item_id` | `str` | *(blank)* | Purchased item ID |
+| `order_id` | `str` | *(blank)* | Pegged customer order_id (blank if free stock replenishment) |
+| `qty_open` | `float` | `0.0` | Open quantity remaining to receive |
+| `unit_price` | `float` | `0.0` | PO unit price |
+| `order_date` | `date` | *(blank)* | PO placement date |
+| `promised_date` | `date` | *(blank)* | Supplier current promised delivery date |
+| `expeditable` | `bool` | `False` | True if supplier can pull this PO line forward for a fee |
+| `expedite_cost` | `float` | `0.0` | Extra fee / air-freight cost to pull this PO line in |
+| `days_saved_if_expedited` | `int` | `0` | Calendar days earlier the PO arrives if expedited |
+
+## `work_centers`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `wc_id` | `str` | *(blank)* | Work centre code (e.g. WC-01) |
+| `name` | `str` | *(blank)* | Work centre name |
+| `department` | `str` | *(blank)* | Shop department (Pre-Press, Fabrication, Print, Finishing, Assembly, Shipping) |
+| `machines` | `int` | `1` | Number of parallel stations / machines |
+| `shifts_per_day` | `int` | `2` | Active shifts per day (1, 2, or 3 for 24h) |
+| `hours_per_shift` | `float` | `8.0` | Paid productive hours per shift |
+| `days_per_week` | `int` | `5` | Standard operating days per week |
+| `efficiency_pct` | `float` | `90.0` | Historical OEE / labour efficiency factor (%) |
+| `hourly_rate` | `float` | `65.0` | Standard burdened machine + labour rate per hour |
+| `ot_hourly_rate` | `float` | `92.0` | Overtime burdened rate per hour |
+| `max_ot_hours_week` | `float` | `24.0` | Maximum practical overtime hours per week |
+| `subcontract_capable` | `bool` | `False` | True if overflow hours can be subcontracted to an outside shop |
+| `subcontract_rate_hr` | `float` | `115.0` | Effective cost per standard hour when outsourced |
+| `min_operators_shift` | `int` | `2` | Minimum qualified operators needed per active shift |
+
+## `routings`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `product_family` | `str` | *(blank)* | Product family matching orders.product_family |
+| `seq` | `int` | `10` | Operation sequence number (10, 20, 30...) |
+| `wc_id` | `str` | *(blank)* | Work centre performing the operation |
+| `operation` | `str` | *(blank)* | Operation description |
+| `setup_hours` | `float` | `1.0` | Changeover / setup hours when switching product or colour family |
+| `run_hours_per_unit` | `float` | `1.0` | Machine / station hours per unit |
+| `labour_hours_per_unit` | `float` | `1.0` | Direct operator hours per unit |
+| `transfer_batch_days` | `int` | `0` | Queue / cure / dry lag days before next step can finish |
+
+## `capacity_calendar`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `week_start` | `date` | *(blank)* | Monday of the affected week |
+| `wc_id` | `str` | `ALL` | Work centre ID or ALL for plant-wide holiday / PM shutdown |
+| `available_pct` | `float` | `100.0` | Percentage of normal weekly capacity available |
+| `reason` | `str` | *(blank)* | Reason (Preventive maintenance, Holiday, Press calibration) |
+
+## `operators`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `operator_id` | `str` | *(blank)* | Employee badge ID |
+| `name` | `str` | *(blank)* | Fictional employee name |
+| `shift` | `str` | `Day` | Assigned shift (Day, Afternoon, Night) |
+| `home_wc_id` | `str` | *(blank)* | Primary home work centre |
+| `hourly_wage` | `float` | `32.0` | Base hourly rate |
+| `active` | `bool` | `True` | True if currently available for scheduling |
+
+## `skills`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `operator_id` | `str` | *(blank)* | Employee badge ID |
+| `wc_id` | `str` | *(blank)* | Work centre ID |
+| `skill_level` | `int` | `0` | 0=Untrained, 1=Trainee, 2=Assisted, 3=Independent, 4=Lead/Trainer |
+
+## `shift_log`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `date` | `date` | *(blank)* | Production date |
+| `shift` | `str` | `Day` | Shift name |
+| `wc_id` | `str` | *(blank)* | Work centre ID |
+| `order_id` | `str` | *(blank)* | Primary order worked |
+| `planned_hours` | `float` | `0.0` | Scheduled standard hours |
+| `earned_hours` | `float` | `0.0` | Earned standard hours completed |
+| `actual_hours` | `float` | `0.0` | Actual clocked operator/station hours |
+| `overtime_hours` | `float` | `0.0` | Overtime hours worked |
+| `people_needed` | `int` | `0` | Operators required by plan |
+| `people_assigned` | `int` | `0` | Operators present on shift |
+| `downtime_min` | `float` | `0.0` | Unplanned downtime minutes |
+| `downtime_reason` | `str` | *(blank)* | Downtime reason category |
+
+## `hourly_output`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `date` | `date` | *(blank)* | Production date |
+| `hour` | `int` | `6` | Hour of day (24h clock) |
+| `wc_id` | `str` | *(blank)* | Work centre ID |
+| `planned_hours` | `float` | `0.0` | Planned standard hours in this hour |
+| `earned_hours` | `float` | `0.0` | Earned standard hours in this hour |
+
+## `quality_events`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `event_id` | `str` | *(blank)* | Inspection / NCR ID |
+| `date` | `date` | *(blank)* | Inspection date |
+| `wc_id` | `str` | *(blank)* | Work centre ID |
+| `order_id` | `str` | *(blank)* | Customer order ID |
+| `inspected` | `int` | `0` | Units or panels inspected |
+| `passed` | `int` | `0` | Units passing first time without rework |
+| `defect_type` | `str` | *(blank)* | Non-conformance category (Weld porosity, Colour delta, LED dim, Delamination, Cut tolerance) |
+| `rework_hours` | `float` | `0.0` | Rework hours spent |
+| `scrap_cost` | `float` | `0.0` | Scrapped material cost |
+| `capa_status` | `str` | `Closed` | Open | Containment | Root cause | Closed |
+| `capa_owner` | `str` | *(blank)* | Person owning corrective action |
+| `root_cause` | `str` | *(blank)* | Brief root cause summary |
+
+## `safety_events`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `event_id` | `str` | *(blank)* | Safety log ID |
+| `date` | `date` | *(blank)* | Event date |
+| `wc_id` | `str` | *(blank)* | Work centre ID |
+| `shift` | `str` | `Day` | Shift |
+| `severity` | `str` | `Near miss` | Near miss | Hazard fixed | First aid | Recordable |
+| `description` | `str` | *(blank)* | Observation or incident summary |
+| `status` | `str` | `Closed` | Open | Closed |
+
+## `erp_variances`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `tx_id` | `str` | *(blank)* | ERP exception / variance ID |
+| `created_date` | `date` | *(blank)* | Date exception arose |
+| `order_id` | `str` | *(blank)* | Customer order ID |
+| `wc_id` | `str` | *(blank)* | Work centre ID |
+| `kind` | `str` | *(blank)* | Unposted completion | Missing clock-out | Labour variance | Material scrap variance | BOM backflush error |
+| `hours_var` | `float` | `0.0` | Standard vs actual hours variance |
+| `cost_var` | `float` | `0.0` | Dollar variance or unposted value |
+| `owner` | `str` | *(blank)* | Supervisor / planner responsible |
+| `status` | `str` | `Open` | Open | Cleared |
+
+## `countermeasures`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `cm_id` | `str` | *(blank)* | Countermeasure ID |
+| `date` | `date` | *(blank)* | Date raised at Tier 1 / Tier 2 board |
+| `tier` | `str` | `Delivery` | SQDCC pillar (Safety, Quality, Delivery, Cost, Cash) |
+| `wc_id` | `str` | *(blank)* | Work centre ID |
+| `issue` | `str` | *(blank)* | Missed target or bottleneck problem |
+| `root_cause` | `str` | *(blank)* | 5-Why root cause |
+| `countermeasure` | `str` | *(blank)* | Corrective action |
+| `owner` | `str` | *(blank)* | Assigned leader |
+| `due_date` | `date` | *(blank)* | Target closure date |
+| `status` | `str` | `Open` | Open | In progress | Done |
+
+## `actions`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `action_id` | `str` | *(blank)* | Action ID |
+| `area` | `str` | *(blank)* | Planning area (Schedule, Levelling, Materials, Staffing, Quality, ERP) |
+| `order_id` | `str` | *(blank)* | Related order or work centre |
+| `action` | `str` | *(blank)* | Action description |
+| `owner` | `str` | *(blank)* | Person or role responsible |
+| `due_date` | `date` | *(blank)* | Target completion date |
+| `status` | `str` | `Open` | Open | In progress | Done |
+| `impact_note` | `str` | *(blank)* | Expected operational benefit |

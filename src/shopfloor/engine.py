@@ -1,0 +1,122 @@
+"""Master planning scenario orchestrator."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import pandas as pd
+
+from shopfloor.alerts import build_alerts
+from shopfloor.bom_mrp import MRPResult, run_mrp
+from shopfloor.levelling import LevellingResult, analyze_levelling_and_tradeoffs
+from shopfloor.models import Dataset, Settings
+from shopfloor.scheduler import ScheduleConfig, ScheduleResult, run_schedule
+from shopfloor.shopfloor_ops import ShopOpsResult, run_shop_ops
+
+
+@dataclass
+class Scenario:
+    name: str = "Base case"
+    dispatch_rule: str = "Priority then Due Date"
+    level_load: bool = False
+    batch_setups: bool = False
+    rebalance_operators: bool = False
+    overtime_cap_pct: float = 0.0
+    subcontract_overflow: bool = False
+    expedite_pos: bool = False
+    supplier_delay: dict[str, int] = field(default_factory=dict)
+    past_due_arrival_days: int | None = None
+
+
+@dataclass
+class PlanResult:
+    settings: Settings
+    scenario: Scenario
+    mrp: MRPResult
+    schedule: ScheduleResult
+    levelling: LevellingResult
+    shop_ops: ShopOpsResult
+    alerts: pd.DataFrame
+
+    def summary(self) -> dict:
+        sk = self.schedule.kpis
+        ok = self.shop_ops.kpis
+        ready_cnt = int(
+            self.mrp.order_readiness["ctb_status"].isin(["Ready now", "Ready by release", "In progress"]).sum()
+        ) if not self.mrp.order_readiness.empty else 0
+        inc_cost = (
+            float(sk.get("overtime_cost", 0.0))
+            + float(sk.get("subcontract_cost", 0.0))
+            + float(self.mrp.expedite_cost_used)
+        )
+        crit_alerts = int((self.alerts["severity"] == "Critical").sum()) if not self.alerts.empty else 0
+        return dict(
+            active_orders=int(sk.get("active_orders", 0)),
+            orders_ready=ready_cnt,
+            orders_on_time=int(sk.get("orders_on_time", 0)),
+            orders_late=int(sk.get("orders_late", 0)),
+            otd_pct=float(sk.get("otd_pct", 100.0)),
+            total_late_days=int(sk.get("total_late_days", 0)),
+            revenue_at_risk=float(sk.get("revenue_at_risk", 0.0)),
+            penalty_exposure=float(sk.get("penalty_exposure", 0.0)),
+            peak_util_pct=float(sk.get("peak_util_pct", 0.0)),
+            peak_bottleneck=str(sk.get("peak_bottleneck", "")),
+            total_setup_hours=float(sk.get("total_setup_hours", 0.0)),
+            total_overtime_hours=float(sk.get("total_overtime_hours", 0.0)),
+            incremental_cost=round(inc_cost, 2),
+            balance_efficiency_pct=float(self.levelling.balance_efficiency_pct),
+            attainment_today_pct=float(ok.get("attainment_today_pct", 100.0)),
+            fpy_today_pct=float(ok.get("fpy_today_pct", 100.0)),
+            alerts_critical=crit_alerts,
+            alerts_total=len(self.alerts),
+        )
+
+
+def fmt_money(val: float | None, cur: str = "$") -> str:
+    if val is None or pd.isna(val):
+        return "–"
+    sign = "-" if val < 0 else ""
+    v = abs(float(val))
+    if v >= 1_000_000:
+        return f"{sign}{cur}{v / 1_000_000:.2f}M"
+    return f"{sign}{cur}{v:,.0f}"
+
+
+def run(data: Dataset, scenario: Scenario | None = None) -> PlanResult:
+    scen = scenario or Scenario()
+    s = Settings(**vars(data.settings))
+    if scen.past_due_arrival_days is not None:
+        s.past_due_arrival_days = int(scen.past_due_arrival_days)
+
+    # Baseline MRP & Schedule (for trade-off comparison reference)
+    base_mrp = run_mrp(data, s, supplier_delay=scen.supplier_delay, expedite_pos=False)
+    base_sched = run_schedule(data, base_mrp, s, ScheduleConfig(dispatch_rule="Priority then Due Date"))
+
+    # Active scenario MRP & Schedule
+    mrp = (
+        run_mrp(data, s, supplier_delay=scen.supplier_delay, expedite_pos=True)
+        if scen.expedite_pos
+        else base_mrp
+    )
+    scfg = ScheduleConfig(
+        dispatch_rule=scen.dispatch_rule,
+        level_load=scen.level_load,
+        batch_setups=scen.batch_setups,
+        rebalance_operators=scen.rebalance_operators,
+        overtime_cap_pct=scen.overtime_cap_pct,
+        subcontract_overflow=scen.subcontract_overflow,
+    )
+    sched = run_schedule(data, mrp, s, scfg)
+    lev = analyze_levelling_and_tradeoffs(data, base_mrp, base_sched, sched, s, supplier_delay=scen.supplier_delay)
+    ops = run_shop_ops(data, s)
+    alerts = build_alerts(data, mrp, sched, lev, ops, s)
+
+    return PlanResult(
+        settings=s,
+        scenario=scen,
+        mrp=mrp,
+        schedule=sched,
+        levelling=lev,
+        shop_ops=ops,
+        alerts=alerts,
+    )

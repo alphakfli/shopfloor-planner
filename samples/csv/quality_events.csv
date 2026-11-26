@@ -1,0 +1,9 @@
+event_id,date,wc_id,order_id,inspected,passed,defect_type,rework_hours,scrap_cost,capa_status,capa_owner,root_cause
+QE-101,2026-11-12,WC-03,CO-2401,18,17,Cabinet corner weld porosity,2.5,85.0,Closed,Caleb Morrison,Damp filler rod batch replaced
+QE-102,2026-11-16,WC-05,CO-2404,35,34,Laminate edge silvering,1.5,110.0,Closed,Priya Nair,Nip roller pressure recalibrated
+QE-103,2026-11-18,WC-04,CO-2402,24,22,Orange-peel powder texture,3.5,160.0,Root cause,Owen Gallagher,Booth ground clamp resistance high
+QE-104,2026-11-20,WC-06,CO-2403,28,28,,0.0,0.0,Closed,,
+QE-105,2026-11-23,WC-02,CO-2402,32,31,Acrylic kerf burring,1.0,95.0,Containment,Noah Kowalski,Router O-flute bit life limit lowered to 18h
+QE-106,2026-11-23,WC-05,CO-2404,20,19,Colour delta > 2.5 dE on Espresso,1.5,145.0,Open,Priya Nair,Media lot ICC profile drift after lamp warm-up
+QE-107,2026-11-23,WC-03,CO-2401,12,11,Gusset stitch weld undercut,2.0,60.0,Open,Caleb Morrison,Temporary jig clamp slip on 200mm extrusion
+QE-108,2026-11-23,WC-07,CO-2402,16,16,,0.0,0.0,Closed,,

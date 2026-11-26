@@ -1,0 +1,5 @@
+event_id,date,wc_id,shift,severity,description,status
+SF-01,2026-07-04,WC-03,Day,Recordable,Minor wrist sprain handling steel baseplate (last recordable),Closed
+SF-02,2026-11-13,WC-02,Afternoon,Hazard fixed,Acrylic offcut bin obstructing laser e-stop walkway cleared,Closed
+SF-03,2026-11-19,WC-08,Day,Near miss,Forklift blind-spot near crating bay; convex mirror & floor strobe added,Closed
+SF-04,2026-11-23,WC-04,Day,Near miss,Powder booth hook latch worn under heavy cabinet load; tagged out,Open

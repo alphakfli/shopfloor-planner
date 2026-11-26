@@ -1,0 +1,16 @@
+setting,value,description
+company,Northstar Custom Signs & Graphics,Company or plant display name
+as_of_date,2026-11-23,Planning snapshot date (YYYY-MM-DD)
+currency,$,Currency symbol for cost and revenue displays
+horizon_weeks,8,Finite scheduling horizon in weeks
+ot_multiplier,1.5,Overtime cost multiplier vs base wage
+subcontract_markup,1.35,Subcontract rate multiplier when not specified
+target_otd_pct,95.0,Customer on-time delivery target (%)
+target_fpy_pct,97.0,First-pass yield quality target (%)
+target_attainment_pct,95.0,Daily schedule attainment target (%)
+target_productivity_pct,96.0,Earned vs actual labour productivity target (%)
+max_util_pct,92.0,Work centre overload warning threshold (%)
+past_due_arrival_days,6,Assumed days from today for past-due POs to arrive
+erp_max_age_days,3,Maximum age in days before an open ERP exception turns overdue
+shop_day_start_hour,6.0,Day shift start hour (24h)
+shop_now_hour,12.0,Current clock hour for intra-shift attainment

@@ -1,0 +1,5 @@
+action_id,area,order_id,action,owner,due_date,status,impact_note
+ACT-01,Materials,CO-2405,Confirm air-freight expedite on PO-8804 (55-in LCD panels) with Solstice Outdoor Displays,Buyer / Materials,2026-11-24,Open,Saves 9 days; avoids $8.5k rail concourse penalty
+ACT-02,Schedule,CO-2411,Escalate architectural proof sign-off with Redwood Financial project manager,Customer Service,2026-11-25,Open,Unlocks job release gate before Week 2 laser slot
+ACT-03,Staffing,WC-03,Complete final 8h qualification check for Lucas Peltier (OP-15) on aluminum tack welding,Welding Lead,2026-11-27,In progress,Raises Afternoon shift welding coverage to 3/3
+ACT-04,ERP,CO-2400A,Post final shipment receipt & clear unbilled job completion ERP-401,Production Manager,2026-11-24,Open,"Clears $4,550 aged WIP before month-end"

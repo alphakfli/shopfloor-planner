@@ -1,0 +1,6 @@
+tx_id,created_date,order_id,wc_id,kind,hours_var,cost_var,owner,status
+ERP-401,2026-11-17,CO-2400A,WC-08,Unposted completion,0.0,4550.0,Tessa MacLeod,Open
+ERP-402,2026-11-18,CO-2401,WC-03,Labour variance,8.5,697.0,Caleb Morrison,Open
+ERP-403,2026-11-19,CO-2402,WC-04,Material scrap variance,0.0,380.0,Owen Gallagher,Open
+ERP-404,2026-11-21,CO-2404,WC-05,BOM backflush error,0.0,520.0,Priya Nair,Open
+ERP-405,2026-11-22,CO-2401,WC-02,Missing clock-out,3.2,250.0,Noah Kowalski,Open

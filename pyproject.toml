@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shopfloor-planner"
+version = "0.1.0"
+description = "Open-source production schedule planner for make-to-order manufacturing: multi-level BOM clear-to-release, finite-capacity scheduling, interactive load levelling, line balancing, trade-off advisor, and daily SQDCC shop-floor management."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "Alpha Li" }]
+keywords = [
+  "production scheduling",
+  "make to order",
+  "finite capacity",
+  "load levelling",
+  "line balancing",
+  "SQDCC",
+  "shop floor",
+  "MRP",
+]
+classifiers = [
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Intended Audience :: Manufacturing",
+  "Topic :: Office/Business :: Scheduling",
+]
+dependencies = [
+  "pandas>=2.1,<4",
+  "numpy>=1.26",
+  "openpyxl>=3.1",
+  "reportlab>=4.0",
+  "plotly>=5.18",
+  "streamlit>=1.40",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.4"]
+
+[project.scripts]
+shopfloor = "shopfloor.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"app/streamlit_app.py" = ["E402"]   # imports follow the sys.path setup for Streamlit Community Cloud
