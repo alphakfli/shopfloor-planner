@@ -13,6 +13,10 @@
 - Alerts for a stale FlowLine file (older than 7 days) and FlowLine job numbers that are not orders here.
 - `scripts/roundtrip_flowline.py`: end-to-end check FlowLine → ShopFloor Planner → FlowLine.
 
+- **Fix data** tab: correct the loaded tables in the app (edit cells, add or delete rows, dropdowns for item,
+  work centre, family, supplier and order columns), see each table's errors and warnings beside it, apply and the plan
+  re-runs; undo per table or all; download the corrected workbook. Fixes last for the session.
+
 ### Changed
 - Shared look with FlowLine (`app/ui_common.py`): same colours, header with a suite line, metric cards, chart
   style; sentence-case tab, section and button names; the due date on the order Gantt is a vertical line.

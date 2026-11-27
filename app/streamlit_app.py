@@ -27,7 +27,7 @@ import ui_common as ui  # noqa: E402  shared look with FlowLine
 from shopfloor.db import PlanStore, company_state_key
 from shopfloor.engine import Scenario, fmt_money, run
 from shopfloor.exchange import production_schedule_csv
-from shopfloor.io import load_files, load_path, template_bytes, workbook_bytes
+from shopfloor.io import apply_fixes, fixable_tables, load_files, load_path, table_frame, template_bytes, workbook_bytes
 from shopfloor.models import COMPLETED_STATUS, OVERTIME_TRIGGERS, normalize
 from shopfloor.reports import (
     dispatch_list_pdf,
@@ -177,8 +177,23 @@ with st.sidebar:
             st.info("Upload a workbook/CSVs to begin, or switch back to **Sample company**.")
             st.stop()
         data, issues = _parse_uploads(tuple((u.name, u.getvalue()) for u in uploads))
-        if any(i.severity == "error" for i in issues):
-            st.error("Uploaded data has validation errors. Check **Data & Exports**.")
+
+    # Fixes made in the Fix data tab sit on top of the loaded source for this session (until the source changes)
+    if src_mode == "Sample company":
+        src_key = "sample"
+    elif src_mode.startswith("ERP Drop"):
+        src_key = "drop:" + "|".join(f"{f.name}:{f.stat().st_mtime_ns}" for f in sorted(_DROP_DIR.glob("*.*")))
+    else:
+        src_key = "upload:" + "|".join(f"{u.name}:{u.size}" for u in uploads)
+    if st.session_state.get("sf_fix_key") != src_key:
+        st.session_state["sf_fix_key"] = src_key
+        st.session_state["sf_fixes"] = {}
+    if st.session_state["sf_fixes"]:
+        data, issues = apply_fixes(data, st.session_state["sf_fixes"])
+        st.caption(f"✏️ {len(st.session_state['sf_fixes'])} table(s) corrected in **Fix data** (this session).")
+    n_err = sum(i.severity == "error" for i in issues)
+    if n_err:
+        st.error(f"The data has {n_err} error(s). Correct them in the **Fix data** tab, or in your file and upload it again.")
 
     # Key SQLite state by company setting (not upload filename) so daily ERP drops preserve history!
     dkey = company_state_key(data.settings.company)
@@ -392,6 +407,7 @@ tabs = st.tabs(
         "Shop floor (SQDCC)",
         "Workforce & ERP",
         "Alerts & actions",
+        "Fix data",
         "Data & exports",
     ]
 )
@@ -927,9 +943,100 @@ with tabs[8]:
         st.rerun()
 
 # ==============================================================================
-# TAB 9: DATA & EXPORTS
+# TAB 9: FIX DATA (correct the uploaded tables in the app)
 # ==============================================================================
 with tabs[9]:
+    st.subheader("Fix the uploaded data")
+    st.caption(
+        "Pick a table, correct cells, add rows (last line) or delete rows (tick the row, then the bin), then **Apply**. "
+        "The plan re-runs on the corrected data. Fixes last for this session: download the corrected workbook and use it "
+        "as your source next time, or correct the ERP extract itself."
+    )
+    _by_table: dict[str, list] = {}
+    for _iss in issues:
+        _by_table.setdefault(_iss.table, []).append(_iss)
+
+    def _fix_label(name: str) -> str:
+        found = _by_table.get(name, [])
+        e = sum(i.severity == "error" for i in found)
+        w = len(found) - e
+        mark = " ✏️" if name in st.session_state["sf_fixes"] else ""
+        return f"{name}{mark}" + (f"  ·  {e} error(s)" if e else "") + (f"  ·  {w} warning(s)" if w else "")
+
+    _tables = fixable_tables()
+    _first_bad = next((n for n in _tables if any(i.severity == "error" for i in _by_table.get(n, []))), _tables[1])
+    fx1, fx2 = st.columns([1.3, 2.0])
+    _sel = fx1.selectbox("Table", _tables, index=_tables.index(_first_bad), format_func=_fix_label, key="fix_table")
+    with fx2:
+        _found = _by_table.get(_sel, [])
+        if _found:
+            for _iss in _found:
+                (st.error if _iss.severity == "error" else st.warning)(_iss.message)
+        else:
+            st.success(f"No problems found in {_sel}.")
+
+    _nonce = st.session_state.get("fix_nonce", 0)
+    _frame = table_frame(data, _sel)
+    # Dropdowns for columns that must match another table, so a typo cannot get in; plain dates without a time
+    _items = sorted(data.items["item_id"].astype(str).unique())
+    _wcs = sorted(data.work_centers["wc_id"].astype(str).unique())
+    _fams = sorted(set(data.routings["product_family"].astype(str)))
+    _sups = sorted(data.suppliers["supplier_id"].astype(str).unique())
+    _ords = sorted(data.orders["order_id"].astype(str).unique())
+    _ops = sorted(data.operators["operator_id"].astype(str).unique())
+    _pick = {
+        ("orders", "item_id"): _items, ("orders", "product_family"): _fams,
+        ("bom", "parent_item"): _items, ("bom", "component_item"): _items,
+        ("routings", "wc_id"): _wcs, ("items", "primary_supplier_id"): [""] + _sups,
+        ("purchase_orders", "item_id"): _items, ("purchase_orders", "supplier_id"): _sups,
+        ("purchase_orders", "order_id"): [""] + _ords, ("material_status", "order_id"): _ords,
+        ("capacity_calendar", "wc_id"): ["ALL"] + _wcs, ("operators", "home_wc_id"): _wcs,
+        ("skills", "operator_id"): _ops, ("skills", "wc_id"): _wcs,
+        ("shift_log", "wc_id"): _wcs, ("hourly_output", "wc_id"): _wcs,
+    }
+    _cfg = {}
+    for _c in _frame.columns:
+        if (_sel, _c) in _pick:
+            _cfg[_c] = st.column_config.SelectboxColumn(_c, options=_pick[(_sel, _c)])
+        elif pd.api.types.is_datetime64_any_dtype(_frame[_c]):
+            _cfg[_c] = st.column_config.DateColumn(_c, format="YYYY-MM-DD")
+    _edited = st.data_editor(
+        _frame,
+        column_config=_cfg,
+        num_rows="fixed" if _sel == "settings" else "dynamic",
+        disabled=["setting", "description"] if _sel == "settings" else False,
+        hide_index=True,
+        **_BT_KW,
+        key=f"fix_editor_{_sel}_{_nonce}",
+    )
+    b1, b2, b3, b4 = st.columns(4)
+    if b1.button("Apply changes", type="primary", **_BT_KW):
+        st.session_state["sf_fixes"][_sel] = _edited
+        st.session_state["fix_nonce"] = _nonce + 1
+        st.rerun()
+    if b2.button("Undo this table", disabled=_sel not in st.session_state["sf_fixes"], **_BT_KW):
+        st.session_state["sf_fixes"].pop(_sel, None)
+        st.session_state["fix_nonce"] = _nonce + 1
+        st.rerun()
+    if b3.button("Undo all fixes", disabled=not st.session_state["sf_fixes"], **_BT_KW):
+        st.session_state["sf_fixes"] = {}
+        st.session_state["fix_nonce"] = _nonce + 1
+        st.rerun()
+    b4.download_button(
+        "Download corrected workbook",
+        workbook_bytes(data),
+        "shopfloor_input_corrected.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        key="dl_fixed_wb",
+        **_BT_KW,
+    )
+    if st.session_state["sf_fixes"]:
+        st.caption("Corrected this session: " + ", ".join(st.session_state["sf_fixes"]) + ".")
+
+# ==============================================================================
+# TAB 10: DATA & EXPORTS
+# ==============================================================================
+with tabs[10]:
     st.subheader("Exports")
     e1, e2, e3, e4, e5 = st.columns(5)
     e1.download_button(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -114,3 +115,39 @@ def workbook_bytes(data: Dataset) -> bytes:
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
+
+
+# Tables edited in their own app panels (persisted in SQLite), not in the Fix data panel
+FIXABLE_EXCLUDE = ("actions", "countermeasures", "overrides")
+
+
+def fixable_tables() -> list[str]:
+    """Input tables a user may correct in the app's Fix data panel: settings first, then the schema order."""
+    return ["settings"] + [t for t in SCHEMA if t not in FIXABLE_EXCLUDE]
+
+
+def table_frame(data: Dataset, name: str) -> pd.DataFrame:
+    """The table as the Fix data panel shows it (settings as setting / value / description rows)."""
+    return settings_to_df(data.settings) if name == "settings" else getattr(data, name).copy()
+
+
+def apply_fixes(data: Dataset, fixes: dict[str, pd.DataFrame]) -> tuple[Dataset, list[ValidationIssue]]:
+    """Replace whole tables with corrected versions, normalise them, and validate the result again.
+
+    Blank rows added in the editor are dropped (a row whose key column is empty). Returns the corrected
+    dataset and its new list of issues.
+    """
+    kw: dict = {}
+    for name, df in fixes.items():
+        if name == "settings":
+            kw["settings"] = parse_settings(df)
+            continue
+        if name not in SCHEMA or name in FIXABLE_EXCLUDE:
+            continue
+        d = df.copy()
+        key = SCHEMA[name][0][0]
+        if key in d.columns:
+            d = d[d[key].notna() & (d[key].astype(str).str.strip() != "")]
+        kw[name] = normalize(name, d.reset_index(drop=True))
+    fixed = replace(data, **kw) if kw else data
+    return fixed, validate_dataset(fixed)
