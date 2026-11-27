@@ -445,3 +445,53 @@ def test_sqlite_state_keyed_by_company_not_filename(tmp_path: Path):
     assert store.latest_version_id(key_day2) == v1
     assert len(store.list_versions(key_day2)) == 1
 
+
+def test_frozen_job_moved_alert_when_wc_down(tmp_path: Path):
+    """Setting a frozen op's work centre to 0% capacity on its frozen day fires a Critical 'Frozen job moved' alert."""
+    store = PlanStore(tmp_path / "wc_down.db")
+    ds = build_sample()
+    ds = replace(ds, settings=replace(ds.settings, frozen_days=5))
+    ckey = company_state_key(ds.settings.company)
+
+    res_v1 = run(ds)
+    v1 = store.publish_plan(ckey, "Base", res_v1.summary(), res_v1.schedule, label="v1")
+    _, _, v1_ops = store.get_version_tables(v1)
+
+    cutoff = pd.Timestamp(ds.settings.as_of_date) + pd.Timedelta(days=5)
+    frozen_v1 = v1_ops[v1_ops["start_date"].notna() & (v1_ops["start_date"] <= cutoff)].sort_values("start_date")
+    target = frozen_v1.iloc[0]
+    down_day = pd.Timestamp(target.start_date).strftime("%Y-%m-%d")
+
+    # Set target work centre to 0% capacity on its frozen day
+    down_row = pd.DataFrame(
+        [(down_day, None, target.wc_id, "Maintenance", 0.0, 0.0, "Unplanned machine breakdown")],
+        columns=ds.capacity_calendar.columns,
+    )
+    new_cal = normalize("capacity_calendar", pd.concat([ds.capacity_calendar, down_row], ignore_index=True))
+    ds_down = replace(ds, capacity_calendar=new_cal)
+
+    res_down = run(ds_down, Scenario(name="WC Down", respect_frozen_zone=True, frozen_plan_ops=v1_ops))
+
+    # 1. Critical alert fires with exact message format
+    crit_fz = res_down.alerts[
+        (res_down.alerts["severity"] == "Critical")
+        & (res_down.alerts["message"].str.startswith("Frozen job moved:"))
+        & (res_down.alerts["reference"] == target.order_id)
+    ]
+    assert not crit_fz.empty
+    msg = str(crit_fz.iloc[0]["message"])
+    assert down_day in msg
+    assert f"reason: no capacity on {target.wc_id}" in msg
+
+    # 2. Plan-version comparison surfaces the moved frozen operation
+    comp = store.compare_schedule(res_down.schedule, v1)
+    assert comp is not None
+    assert not comp.frozen_op_moves.empty
+    matched = comp.frozen_op_moves[
+        (comp.frozen_op_moves["order_id"] == target.order_id)
+        & (comp.frozen_op_moves["wc_id"] == target.wc_id)
+    ]
+    assert not matched.empty
+    assert pd.Timestamp(matched.iloc[0]["published_start"]) == pd.Timestamp(target.start_date)
+    assert pd.Timestamp(matched.iloc[0]["new_start"]) > pd.Timestamp(target.start_date)
+

@@ -40,6 +40,23 @@ def build_alerts(
             )
         )
 
+    # 0. Frozen Operations Forced to Move (e.g. machine breakdown / 0% capacity on frozen day)
+    if not sched.operations.empty and "frozen_moved" in sched.operations.columns:
+        f_moved = sched.operations[sched.operations["frozen_moved"]]
+        for op in f_moved.itertuples():
+            old_d = pd.Timestamp(op.frozen_published_start).strftime("%Y-%m-%d") if pd.notna(op.frozen_published_start) else "–"
+            new_d = pd.Timestamp(op.start_date).strftime("%Y-%m-%d") if pd.notna(op.start_date) else "Beyond horizon"
+            rsn = str(op.frozen_move_reason or f"no capacity on {op.wc_id}")
+            add(
+                "Critical",
+                "Frozen Zone",
+                str(op.order_id),
+                f"Frozen job moved: {op.order_id} {op.operation} {old_d} → {new_d}, reason: {rsn}",
+                f"Alert floor supervisor at {op.wc_id}, verify maintenance/overtime recovery, or re-publish plan.",
+                "Production Supervisor",
+                due_days=0,
+            )
+
     # 1. Beyond-Horizon, Late & At-Risk Customer Orders
     act_ords = sched.orders[sched.orders["status"] != COMPLETED_STATUS] if not sched.orders.empty else pd.DataFrame()
     for o in act_ords.itertuples():

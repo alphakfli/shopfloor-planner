@@ -633,6 +633,12 @@ with tabs[3]:
             sc3.metric("Start-date nervousness", f"{comp.start_nervousness_days:.2f} d")
             sc4.metric("Orders recovered", str(comp.recovered_orders))
             sc5.metric("Newly late orders", str(comp.newly_late_orders), delta_color="inverse")
+            if not comp.frozen_op_moves.empty:
+                st.error(
+                    f"🔴 **{len(comp.frozen_op_moves)} frozen operation(s) could not keep their published start date** "
+                    "(e.g. machine down / 0% capacity on frozen day):"
+                )
+                show_table(comp.frozen_op_moves)
             st.markdown("#### Order-by-Order Schedule Drift vs. Published Baseline")
             show_table(comp.order_diffs)
 

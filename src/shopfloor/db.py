@@ -33,6 +33,13 @@ class PlanComparison:
     newly_late_orders: int
     recovered_orders: int
     order_diffs: pd.DataFrame
+    frozen_op_moves: pd.DataFrame = None  # type: ignore[assignment]
+
+    def __post_init__(self) -> None:
+        if self.frozen_op_moves is None:
+            self.frozen_op_moves = pd.DataFrame(
+                columns=["order_id", "wc_id", "operation", "published_start", "new_start", "shift_days", "reason"]
+            )
 
 
 class PlanStore:
@@ -264,6 +271,29 @@ class PlanStore:
                 new_status=merged["schedule_status"],
             )
         )
+        # Track frozen operations that could not keep their published start date
+        fm_rows: list[dict] = []
+        if not cur_sched.operations.empty and "frozen_moved" in cur_sched.operations.columns:
+            for op in cur_sched.operations[cur_sched.operations["frozen_moved"]].itertuples():
+                pub_ts = pd.Timestamp(op.frozen_published_start) if pd.notna(op.frozen_published_start) else pd.NaT
+                new_ts = pd.Timestamp(op.start_date) if pd.notna(op.start_date) else pd.NaT
+                sh_d = int((new_ts - pub_ts).days) if (pd.notna(pub_ts) and pd.notna(new_ts)) else None
+                fm_rows.append(
+                    dict(
+                        order_id=op.order_id,
+                        wc_id=op.wc_id,
+                        operation=op.operation,
+                        published_start=pub_ts,
+                        new_start=new_ts,
+                        shift_days=sh_d,
+                        reason=str(op.frozen_move_reason or f"no capacity on {op.wc_id}"),
+                    )
+                )
+        frozen_moves_df = pd.DataFrame(
+            fm_rows,
+            columns=["order_id", "wc_id", "operation", "published_start", "new_start", "shift_days", "reason"],
+        )
+
         return PlanComparison(
             baseline_version=int(version_id),
             baseline_label=str(meta["label"]),
@@ -274,4 +304,5 @@ class PlanStore:
             newly_late_orders=newly_late,
             recovered_orders=recovered,
             order_diffs=diff_cols,
+            frozen_op_moves=frozen_moves_df,
         )

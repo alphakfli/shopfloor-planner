@@ -749,6 +749,9 @@ def run_schedule(
             beyond_horizon=beyond,
             pinned=is_pinned or ((order_row.order_id, wc_id) in ovr_wc_date),
             frozen=is_frozen and (s_dt is not None and s_dt <= frozen_cutoff),
+            frozen_published_start=pd.NaT,
+            frozen_moved=False,
+            frozen_move_reason="",
         )
         return s_dt, next_avail_dt, rec
 
@@ -785,6 +788,10 @@ def run_schedule(
                 0.0, f_item["force_ot"], wip_pct, f_item["is_pinned"], True,
             )
             rec["frozen"] = True
+            rec["frozen_published_start"] = pd.Timestamp(f_start_dt)
+            if s_dt is None or s_dt != f_start_dt:
+                rec["frozen_moved"] = True
+                rec["frozen_move_reason"] = f"no capacity on {rec['wc_id']}"
             prebooked_ops[pkey] = (s_dt, nxt_dt, rec)
 
     # Schedule each order: first its routed Make sub-assemblies, then its parent assembly steps!
@@ -896,6 +903,9 @@ def run_schedule(
                         beyond_horizon=True,
                         pinned=item["is_pinned"],
                         frozen=False,
+                        frozen_published_start=pd.NaT,
+                        frozen_moved=False,
+                        frozen_move_reason="",
                     )
                 )
                 continue
