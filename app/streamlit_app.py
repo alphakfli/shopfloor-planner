@@ -1021,15 +1021,6 @@ with tabs[9]:
         "starts, need dates and PO messages follow this finite-capacity plan. Publish a plan version first to stamp it.",
         **_BT_KW,
     )
-    _guide_pdf = _ROOT / "docs" / "ShopFloor_Planner_Step_by_Step_Guide.pdf"
-    if _guide_pdf.is_file():
-        st.download_button(
-            "Step-by-step planning guide (PDF)",
-            _guide_pdf.read_bytes(),
-            "ShopFloor_Planner_Step_by_Step_Guide.pdf",
-            mime="application/pdf",
-            **_BT_KW,
-        )
 
     st.subheader("Saved state and data check")
     if st.button("Reset saved action log, countermeasures and pins to the data file"):
