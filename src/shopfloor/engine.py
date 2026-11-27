@@ -9,6 +9,7 @@ import pandas as pd
 from shopfloor.alerts import build_alerts
 from shopfloor.bom_mrp import MRPResult, run_mrp
 from shopfloor.dispatch import build_dispatch_list
+from shopfloor.exchange import apply_material_status
 from shopfloor.levelling import LevellingResult, analyze_levelling_and_tradeoffs
 from shopfloor.models import Dataset, Settings
 from shopfloor.scheduler import ScheduleConfig, ScheduleResult, run_schedule
@@ -43,6 +44,7 @@ class PlanResult:
     levelling: LevellingResult
     shop_ops: ShopOpsResult
     alerts: pd.DataFrame
+    material_link: dict = field(default_factory=dict)   # what FlowLine's material_status changed
 
     def summary(self) -> dict:
         sk = self.schedule.kpis
@@ -98,7 +100,7 @@ def run(data: Dataset, scenario: Scenario | None = None) -> PlanResult:
     if scen.overtime_trigger is not None:
         s.overtime_trigger = scen.overtime_trigger
 
-    base_mrp = run_mrp(data, s, supplier_delay=scen.supplier_delay, expedite_pos=False)
+    base_mrp, link = apply_material_status(run_mrp(data, s, supplier_delay=scen.supplier_delay, expedite_pos=False), data, s)
     base_sched = run_schedule(
         data,
         base_mrp,
@@ -111,7 +113,7 @@ def run(data: Dataset, scenario: Scenario | None = None) -> PlanResult:
     )
 
     mrp = (
-        run_mrp(data, s, supplier_delay=scen.supplier_delay, expedite_pos=True)
+        apply_material_status(run_mrp(data, s, supplier_delay=scen.supplier_delay, expedite_pos=True), data, s)[0]
         if scen.expedite_pos
         else base_mrp
     )
@@ -140,6 +142,7 @@ def run(data: Dataset, scenario: Scenario | None = None) -> PlanResult:
     )
     ops = run_shop_ops(data, s)
     alerts = build_alerts(data, mrp, sched, lev, ops, s)
+    alerts = _material_link_alerts(alerts, link, s)
 
     return PlanResult(
         settings=s,
@@ -150,4 +153,25 @@ def run(data: Dataset, scenario: Scenario | None = None) -> PlanResult:
         levelling=lev,
         shop_ops=ops,
         alerts=alerts,
+        material_link=link,
     )
+
+
+def _material_link_alerts(alerts: pd.DataFrame, link: dict, s: Settings) -> pd.DataFrame:
+    """Warn when FlowLine's material_status is stale or lists job numbers this plan does not have."""
+    rows = []
+    fa = link.get("flowline_as_of")
+    if fa is not None and (s.as_of_date - fa).days > 7:
+        rows.append(dict(severity="Warning", area="FlowLine material", reference="material_status",
+                         message=f"FlowLine material status is from {fa:%d %b %Y}, {(s.as_of_date - fa).days} days before this plan.",
+                         suggested_action="Export a fresh material_status.csv from FlowLine and reload.", owner="Planner",
+                         due_date=pd.Timestamp(s.as_of_date), financial_impact=0.0))
+    if link.get("unknown"):
+        u = link["unknown"]
+        rows.append(dict(severity="Warning", area="FlowLine material", reference="IDs",
+                         message=f"{len(u)} FlowLine projects are not orders here: {', '.join(u[:8])}.",
+                         suggested_action="Use the same job number in both apps (order_id = project_id).", owner="Planner",
+                         due_date=pd.Timestamp(s.as_of_date), financial_impact=0.0))
+    if not rows:
+        return alerts
+    return pd.concat([alerts, pd.DataFrame(rows)], ignore_index=True) if len(alerts) else pd.DataFrame(rows)

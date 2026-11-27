@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 
 from shopfloor.bom_mrp import MRPResult, run_mrp
+from shopfloor.exchange import apply_material_status
 from shopfloor.models import COMPLETED_STATUS, Dataset, Settings
 from shopfloor.scheduler import ScheduleConfig, ScheduleResult, compute_staffing_and_rebalance, run_schedule
 
@@ -172,7 +173,8 @@ def analyze_levelling_and_tradeoffs(
 
     # 4. Multi-Option Trade-Off Simulator (7 Strategies, dynamic descriptions, no hard-coded WC IDs)
     rebal_targets = ", ".join(sorted(set(moves_df["to_wc"]))) if not moves_df.empty else "bottleneck cells"
-    exp_mrp = run_mrp(data, s, supplier_delay=supplier_delay, expedite_pos=True)
+    # with FlowLine material status loaded, FlowLine's dates gate those orders in this scenario too
+    exp_mrp = apply_material_status(run_mrp(data, s, supplier_delay=supplier_delay, expedite_pos=True), data, s)[0]
     fz_kw = dict(respect_frozen_zone=respect_frozen_zone, frozen_plan_ops=frozen_plan_ops)
 
     strategies: list[tuple[str, bool, ScheduleConfig, str]] = [

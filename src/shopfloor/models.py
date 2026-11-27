@@ -250,6 +250,14 @@ SCHEMA: dict[str, list[tuple[str, str, object, str]]] = {
         ("due_date", "date", None, "Target closure date"),
         ("status", "str", "Open", "Open | In progress | Done"),
     ],
+    "material_status": [
+        ("order_id", "str", "", "Customer order ID = FlowLine project_id (FlowLine's file uses project_id; both are read)"),
+        ("ctb_status", "str", "", "FlowLine status: Clear to build | Clear by start | At risk | Late | In build"),
+        ("material_ready_date", "date", None, "Date every part is available (FlowLine material-ready date)"),
+        ("gating_part", "str", "", "Part that sets the material-ready date (blank = none)"),
+        ("kit_lines_short", "int", 0, "Kit lines still short for builds starting soon"),
+        ("as_of_date", "date", None, "FlowLine planning date of the export"),
+    ],
     "actions": [
         ("action_id", "str", "", "Action ID"),
         ("area", "str", "", "Planning area"),
@@ -284,6 +292,7 @@ class Dataset:
     countermeasures: pd.DataFrame
     actions: pd.DataFrame = field(default_factory=lambda: empty_table("actions"))
     overrides: pd.DataFrame = field(default_factory=lambda: empty_table("overrides"))
+    material_status: pd.DataFrame = field(default_factory=lambda: empty_table("material_status"))
 
     def supplier_names(self) -> dict[str, str]:
         if self.suppliers.empty:
@@ -321,6 +330,8 @@ def normalize(name: str, df: pd.DataFrame | None) -> pd.DataFrame:
     else:
         out = df.copy()
         out.columns = [str(c).strip().lower() for c in out.columns]
+        if name == "material_status" and "order_id" not in out.columns and "project_id" in out.columns:
+            out = out.rename(columns={"project_id": "order_id"})   # FlowLine's export keys on project_id
     for col, kind, default, _ in spec:
         if col not in out.columns:
             out[col] = default

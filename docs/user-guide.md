@@ -13,7 +13,7 @@ This guide walks through **ShopFloor Planner** as a complete, repeatable daily a
 
 ### Where in the App
 - Double-click `run_planner.bat` (opens `http://localhost:8501`).
-- Ensure **Sidebar → 1. Data Source** is set to **Sample company**, and click **Base** under **2. Levelling & Balancing** to view the unadjusted baseline.
+- Ensure **Sidebar → Data** is set to **Sample company**, and click **Base** under **Levelling & balancing** to view the unadjusted baseline.
 - Inspect the **Top 6 KPI Strip** and the **Overview** tab.
 
 ### Operational Concept
@@ -40,7 +40,7 @@ $$\text{Penalty Exposure (\$)} = \sum_{o \in \text{Active}} \max(0,\ \text{Sched
 ## Step 1: Daily Tier 1 / Tier 2 Shop-Floor Execution (SQDCC)
 
 ### Where in the App
-- Open the **Daily Shop Floor (SQDCC)** tab.
+- Open the **Shop floor (SQDCC)** tab.
 
 ### Operational Concept
 Every morning shift starts with a **15-minute Tier 1 (cell-level) and Tier 2 (plant-level) stand-up** structured around **SQDCC** (**S**afety, **Q**uality, **D**elivery, **C**ost, **C**ash). A production schedule is only valid if yesterday's and this morning's planned hours are actually being earned on the floor. Tracking **Intra-Shift Schedule Attainment** (at 12:00 PM, 75% through the 06:00–14:00 day shift) lets the **Production Supervisor** intervene mid-shift rather than discovering a missed shipment tomorrow morning.
@@ -55,19 +55,19 @@ $$\text{First-Pass Yield (FPY \%)} = \frac{\text{Units Passing Inspection First 
 - **RAG Thresholds**: `Green` when $\text{Actual} \ge \text{Target}$; `Amber` within the warning band (4% for attainment/productivity, 2.5% for FPY); `Red` below the band or when overdue cash/safety blockers exist.
 
 ### Scenario 1A — Mid-Shift Welding Recovery & Safety Tag-Out
-- **Action**: Open **Daily Shop Floor (SQDCC)**, read the 5 SQDCC cards, then inspect **Today's Shift Execution by Work Centre** and **Unplanned Downtime Pareto**.
+- **Action**: Open **Shop floor (SQDCC)**, read the 5 SQDCC cards, then inspect **Today's Shift Execution by Work Centre** and **Unplanned Downtime Pareto**.
 - **What you see**:
   - **Safety (`Amber`)**: `142` days since last recordable injury, but **1 open hazard today** (`SF-04` at `WC-04` Powder Booth: worn overhead conveyor hook latch under heavy pylon load).
   - **Delivery (`Amber` — `94.8%` vs `95.0%` target)**: `WC-03 Metal Forming & Welding` is dragging the plant down at **`82.4%` attainment** (`7.5h` earned vs `9.1h` planned) and **`62.5%` labour productivity** (`7.5h` earned vs `12.0h` clocked) due to `35 min` of argon manifold downtime AND running with `2` welders instead of `3`.
   - **Quality (`Amber` — `96.2%` vs `97.0%` target)**: `4` open CAPAs, including Espresso vinyl colour drift (`QE-106` at `WC-05`) and gusset weld undercut (`QE-107` at `WC-03`).
-- **Action Taken in App**: Scroll to **Editable Tier 2 Countermeasure Tracker**, update `CM-04` (replace 24 conveyor hooks with rated swivel shackles before Afternoon shift), and export **Tier 2 SQDCC Daily Board (.pdf)** from **Data & Exports** for the shop-floor huddle board.
+- **Action Taken in App**: Scroll to **Editable Tier 2 Countermeasure Tracker**, update `CM-04` (replace 24 conveyor hooks with rated swivel shackles before Afternoon shift), and export **Tier 2 board (PDF)** from **Data & exports** for the shop-floor huddle board.
 
 ---
 
 ## Step 2: Job Release Gate & Multi-Level BOM / MRP Verification
 
 ### Where in the App
-- Open **BOM, MRP & Long-Lead** and **Master Schedule & Gantt** (`ctb_status` / `Gate` column).
+- Open **Material & sub-assemblies** and **Schedule** (`ctb_status` / `Gate` column).
 
 ### Operational Concept
 In custom sign, print, and fabrication plants, **releasing an incomplete job to the floor creates WIP gridlock**—sheet metal gets cut and takes up floor racks, only to stall at Electrical Assembly waiting on custom LED drivers or an unapproved customer proof. **ShopFloor Planner** enforces a formal **Job Release Gate**: a job is only *Clear to Release* when **(1) Technical design / customer proof is signed off** AND **(2) Multi-level BOM components are covered by on-hand stock or POs arriving on time**, respecting **pegged customer POs** before shared stock.
@@ -84,7 +84,7 @@ In custom sign, print, and fabrication plants, **releasing an incomplete job to 
    $$\text{Release Gate Date} = \max\big(\text{As-Of Date},\ \max_{i \in \text{BOM}}(\text{Component Ready Date}_i),\ \text{Design Ready Date (if unapproved)}\big)$$
 
 ### Scenario 2A — Holding an Unapproved Proof (`CO-2411`) vs. Long-Lead LCD Gate (`CO-2405`)
-- **Action**: Open **BOM, MRP & Long-Lead**. In the top dropdown, select **`CO-2405 — Silverline Regional Rail`**, then **`CO-2411 — Redwood Financial Plaza`**, and check the **PO Exception Messages** sub-tab.
+- **Action**: Open **Material & sub-assemblies**. In the top dropdown, select **`CO-2405 — Silverline Regional Rail`**, then **`CO-2411 — Redwood Financial Plaza`**, and check the **PO Exception Messages** sub-tab.
 - **What you see**:
   - **`CO-2405` (`Material delay`)**: Needs `4` units of `FG-TOTEM-55` (rolled material cost `\$18,461`). Level 1 `SUB-TOT-CHASS` nets `1` enclosure from stock and explodes `3` more into Level 2 sheet metal and steel; however, Level 1 component `BUY-LCD-55HB` (55-in 3500-nit outdoor LCD, 35-day lead time) has `0` free stock and relies on pegged `PO-8804` arriving **2026-12-04**, pushing the job's release gate to Dec 4 against a Dec 9 due date!
   - **`CO-2411` (`Design hold`)**: `design_approved = False` (architectural proof sign-off expected **2026-11-28**) *plus* pegged LCD `PO-8805` arriving **2026-12-05**. Even if metal is in stock, the Release Gate blocks floor release so CNC doesn't cut unapproved totem skins.
@@ -95,8 +95,8 @@ In custom sign, print, and fabrication plants, **releasing an incomplete job to 
 ## Step 3: Finite-Capacity Scheduling & Dispatch Sequencing
 
 ### Where in the App
-- **Sidebar → 2. Levelling & Balancing → Dispatch sequence rule**
-- **Master Schedule & Gantt** tab (switch between **By Customer Order** and **By Work Centre (Campaign View)**).
+- **Sidebar → Levelling & balancing → Dispatch sequence rule**
+- **Schedule** tab (switch between **By Customer Order** and **By Work Centre (Campaign View)**).
 
 ### Operational Concept
 Standard ERP infinite MRP assumes every routing step finishes in a fixed lead time regardless of how many jobs hit Welding (`WC-03`) or UV Print (`WC-05`) in the same week. **Finite-capacity scheduling** loads each operation hour-by-hour into actual daily machine and shift-crew buckets (`horizon_weeks × 5` working days). When a work centre's bucket fills up on Tuesday, remaining hours spill into Wednesday, revealing true queue delays and downstream ripple effects.
@@ -116,7 +116,7 @@ Standard ERP infinite MRP assumes every routing step finishes in a fixed lead ti
    - **Setup / Colour Campaign**: Groups jobs within 9-day urgency windows by `colour_group` and `product_family`.
 
 ### Scenario 3A — Comparing Priority Dispatch vs. Setup Campaign Dispatch
-- **Action**: Open **Master Schedule & Gantt**, select **By Work Centre (Campaign View)**, and toggle **Dispatch sequence rule** in the sidebar from `Priority then Due Date` to `Setup / Colour Campaign`.
+- **Action**: Open **Schedule**, select **By Work Centre (Campaign View)**, and toggle **Dispatch sequence rule** in the sidebar from `Priority then Due Date` to `Setup / Colour Campaign`.
 - **What you see**:
   - Under `Priority then Due Date`, `WC-04 Paint & Powder Coat Booth` alternates `Midnight Navy` → `Transit Slate` → `Forest Green` → `Standard White`, burning **`176.3h`** of total plant setups (`50.0% OTD`, `8` late orders).
   - Switching to `Setup / Colour Campaign` visually groups same-colour bars together on the Gantt chart, trimming setups to **`171.3h`**, lifting **OTD from `50.0%` to `62.5%`**, cutting late days from `52` down to `25`, and saving **`\$13,650`** in late penalties at **`\$0` extra cost**!
@@ -126,8 +126,8 @@ Standard ERP infinite MRP assumes every routing step finishes in a fixed lead ti
 ## Step 4: Heijunka Load Levelling & Colour Campaign Batching (`$0` Planning Levers)
 
 ### Where in the App
-- **Sidebar → 2. Levelling & Balancing**: Check **Level flexible slack jobs ($0)** and **Batch colour / setup campaigns ($0)**.
-- **Levelling & Trade-offs** tab → Sub-tabs **1. Load Levelling Candidates** and **2. Colour / Setup Campaigns**.
+- **Sidebar → Levelling & balancing**: Check **Level flexible slack jobs ($0)** and **Batch colour / setup campaigns ($0)**.
+- **Levelling & trade-offs** tab → Sub-tabs **1. Load Levelling Candidates** and **2. Colour / Setup Campaigns**.
 
 ### Operational Concept
 Two Lean planning techniques eliminate artificial bottlenecks without adding a single hour of paid overtime:
@@ -142,7 +142,7 @@ Two Lean planning techniques eliminate artificial bottlenecks without adding a s
    $$\text{Campaign Setup} = S_1 + 0.35 \sum_{k=2}^{N} S_k \quad \Longrightarrow \quad \text{Hours Saved} \approx S_{\text{raw}} \times \frac{N - 1}{N} \times 0.65$$
 
 ### Scenario 4A — Smoothing Weeks 1–2 by Deferring 4 High-Slack Rollout Jobs
-- **Action**: Reset to **Base**, inspect **Levelling & Trade-offs → 1. Load Levelling Candidates** and **2. Colour / Setup Campaigns**, then tick **Level flexible slack jobs ($0)**.
+- **Action**: Reset to **Base**, inspect **Levelling & trade-offs → 1. Load Levelling Candidates** and **2. Colour / Setup Campaigns**, then tick **Level flexible slack jobs ($0)**.
 - **What you see**:
   - Four Priority 3 jobs were released early despite massive slack:
     - `CO-2408` (Bluewater Mall, `24d` slack) → defer `+10` calendar days (`89.6h` shifted out of Week 1–2).
@@ -157,8 +157,8 @@ Two Lean planning techniques eliminate artificial bottlenecks without adding a s
 ## Step 5: Workforce Line Balancing & Cross-Training Matrix (`$0` Floor Lever)
 
 ### Where in the App
-- **Workforce & ERP Hygiene** tab + **Levelling & Trade-offs → 3. Cross-Trained Crew Moves**.
-- **Sidebar → 2. Levelling & Balancing**: Check **Rebalance cross-trained crew ($0)** (or click the **`$0 Lean`** preset button).
+- **Workforce & ERP** tab + **Levelling & trade-offs → 3. Cross-Trained Crew Moves**.
+- **Sidebar → Levelling & balancing**: Check **Rebalance cross-trained crew ($0)** (or click the **`$0 Lean`** preset button).
 
 ### Operational Concept
 Equipment capacity means nothing if an active shift lacks certified operators. **Line Balancing** measures how evenly workload is distributed across work centres relative to staffed capacity, and uses a **0–4 Competency Matrix** (`0 = Untrained`, `1 = Trainee`, `2 = Assisted`, `3 = Independent`, `4 = Lead/Trainer`) for two time horizons:
@@ -173,7 +173,7 @@ $$\text{Line Balance Efficiency \%} = \frac{\frac{1}{M}\sum_{w=1}^{M} \text{Avg 
 $$\text{Weekly Capacity Gained from Shift Coverage Move} = 8\text{ h/shift} \times 5\text{ days} \times 0.88 = 35.2\text{ std hrs/wk}$$
 
 ### Scenario 5A — Unlocking Welding Capacity via `OP-05` + Combined `$0 Lean` Preset
-- **Action**: Check **Workforce & ERP Hygiene** (`Shift Staffing vs Minimum Required` & `High-ROI Cross-Training Plan`), then click the **`$0 Lean`** preset button in the sidebar.
+- **Action**: Check **Workforce & ERP** (`Shift Staffing vs Minimum Required` & `High-ROI Cross-Training Plan`), then click the **`$0 Lean`** preset button in the sidebar.
 - **What you see**:
   - **Immediate Rebalance Move**: `WC-03 Metal Forming & Welding` (Afternoon shift) requires `3` welders but only has `2` assigned (`OP-10`, `OP-11`), throttling total welding capacity to `5/6 = 83.3%`. Meanwhile `OP-05 Devon Brooks` on Afternoon `WC-02 CNC Routing` holds **Skill Level 3** in welding! Moving `OP-05` to `WC-03` unlocks **`+35.2h/week`** of welding capacity at `\$0` overtime premium.
   - **Combined `$0 Lean` Result** (Levelling + Campaign Batching + Crew Rebalance together):
@@ -188,7 +188,7 @@ $$\text{Weekly Capacity Gained from Shift Coverage Move} = 8\text{ h/shift} \tim
 ## Step 6: Paid Trade-Off Decisions (Overtime vs. Subcontract vs. PO Expedite)
 
 ### Where in the App
-- **Levelling & Trade-offs** tab (**Cost vs. On-Time Delivery Trade-Off Frontier**, **Side-by-Side Strategy Trade-Off Matrix**, and **Order-by-Order Recovery Prescriptions**).
+- **Levelling & trade-offs** tab (**Cost vs. On-Time Delivery Trade-Off Frontier**, **Side-by-Side Strategy Trade-Off Matrix**, and **Order-by-Order Recovery Prescriptions**).
 - **Sidebar → 3. Paid Trade-Off Levers** (`Bottleneck overtime cap %`, `Subcontract overflow steps`, `Expedite gating long-lead POs`) or click **Recover**.
 
 ### Operational Concept
@@ -204,7 +204,7 @@ $$\text{Incremental Spend} = \text{Overtime Cost} + \text{Subcontract Premium} +
 $$\text{Net Financial Benefit} = \big(\text{Baseline Penalty Exposure} - \text{Scenario Penalty Exposure}\big) - \text{Incremental Spend}$$
 
 ### Scenario 6A — Choosing Between Targeted Overtime (`81.2% OTD`) and Full Recovery (`93.8% OTD`)
-- **Action**: Inspect the **Side-by-Side Strategy Trade-Off Matrix** on **Levelling & Trade-offs**, then click **Recover** in the sidebar.
+- **Action**: Inspect the **Side-by-Side Strategy Trade-Off Matrix** on **Levelling & trade-offs**, then click **Recover** in the sidebar.
 - **What the 7-Strategy Matrix shows**:
 
 | Strategy | OTD % | Late Jobs | Late Days | Extra Cost | Penalties Saved | Net Financial Gain | Verdict |
@@ -227,8 +227,8 @@ $$\text{Net Financial Benefit} = \big(\text{Baseline Penalty Exposure} - \text{S
 ## Step 7: ERP Transaction Hygiene, Alerts & Weekly Production Action Log
 
 ### Where in the App
-- **Workforce & ERP Hygiene** (bottom table: **ERP Transaction Hygiene & Manufacturing Variances**)
-- **Alerts & Action Log** tab + **Data & Exports** tab.
+- **Workforce & ERP** (bottom table: **ERP Transaction Hygiene & Manufacturing Variances**)
+- **Alerts & actions** tab + **Data & exports** tab.
 
 ### Operational Concept
 Accurate finite scheduling depends on **clean ERP state** (SAP PP `COGI` / Epicor Kinetic Job Closing). Unposted shipments overstate floor WIP and block customer invoicing (**Cash** pillar); missing clock-outs and uninvestigated labour/scrap variances corrupt routing standard hours (**Cost** pillar). Finally, closing the planning loop requires turning analytical findings into **named, due-dated actions** reviewed every week with Purchasing, Engineering, Sales/CS, and Supervision, then distributing standardized packs.
@@ -240,18 +240,30 @@ $$\text{ERP Exception Age (days)} = \text{As-Of Date} - \text{Created Date}, \qu
 
 ### Scenario 7A — Clearing Month-End WIP & Locking the Weekly Action Pack
 - **Action**:
-  1. Check **Workforce & ERP Hygiene → ERP Transaction Hygiene**: spot `3` overdue items (`>3 days`), led by `ERP-401` (`CO-2400A` shipped 6 days ago, **`\$4,550` unposted completion** blocking invoicing) and `ERP-402` (`CO-2401` welding `+8.5h` / `\$697` labour variance).
-  2. Switch to **Alerts & Action Log**, filter `Severity = Critical`, and click **`➕ Promote top Critical/Warning alerts to Action Log`**. Edit owners or statuses directly in the **Action Log** table.
-  3. Open **Data & Exports** and download:
+  1. Check **Workforce & ERP → ERP items to clear**: spot `3` overdue items (`>3 days`), led by `ERP-401` (`CO-2400A` shipped 6 days ago, **`\$4,550` unposted completion** blocking invoicing) and `ERP-402` (`CO-2401` welding `+8.5h` / `\$697` labour variance).
+  2. Switch to **Alerts & actions**, filter `Severity = Critical`, and click **Add top critical and warning alerts to the action log**. Edit owners or statuses directly in the **Action Log** table.
+  3. Open **Data & exports** and download:
      - **📊 Formatted Excel Report (`.xlsx`)** for detailed planner/buyer follow-up.
      - **📄 Schedule & Trade-Off Pack (`.pdf`)** for the weekly Operations & Sales alignment meeting.
-     - **📋 Tier 2 SQDCC Daily Board (`.pdf`)** for tomorrow morning's 06:00 shop-floor stand-up.
+     - **Tier 2 board (PDF)** for tomorrow morning's 06:00 shop-floor stand-up.
      - **🔌 Power Query / Power BI (`.xlsx`)** if feeding corporate BI dashboards (`tbl_master_schedule`, `tbl_tradeoff_matrix`, `tbl_alerts`, etc.).
 
 ---
 
+## Working with FlowLine Materials Planner
+
+When material is planned in FlowLine, run the two apps as one loop each Monday:
+
+1. **FlowLine → Data & exports → material_status.csv.** Load it here with the shop data. The header's suite line
+   says how many orders FlowLine gates; **Material & sub-assemblies** shows *Material dates from: FlowLine* per order.
+2. Plan as usual (steps 2 to 6), then publish the plan version on **Plan versions**.
+3. **Data & exports → production_schedule.csv** back to FlowLine. FlowLine moves each project's build start and
+   length to this schedule, so its need dates, PO messages and inventory landing follow real capacity.
+4. Watch two alerts: *FlowLine material status is from …* (the file is more than a week old) and *FlowLine projects
+   are not orders here* (job numbers differ between the apps; use one job number in both).
+
 ## Using Your Own Factory Data
 
-1. In **Sidebar → 1. Data Source**, select **Upload Excel or CSV** and click **Download blank .xlsx template**.
+1. In **Sidebar → Data**, select **Upload Excel or CSV** and click **Download blank .xlsx template**.
 2. Populate your orders, multi-level BOM, open POs, work centres, and routings (see [data-format.md](data-format.md) and [erp-mapping.md](erp-mapping.md) for SAP PP & Epicor Kinetic field mappings).
-3. Drag and drop your `.xlsx` file (or `.csv` files) into the sidebar uploader — the **Data Health** panel in **Data & Exports** automatically validates every ID reference and runs the entire scheduling, levelling, and trade-off engine on your live plant data.
+3. Drag and drop your `.xlsx` file (or `.csv` files) into the sidebar uploader — the **Data Health** panel in **Data & exports** automatically validates every ID reference and runs the entire scheduling, levelling, and trade-off engine on your live plant data.

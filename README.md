@@ -18,6 +18,20 @@ Open-source **finite-capacity production scheduler (APS) and daily shop-floor co
 
 ---
 
+## Two apps, one plan
+
+ShopFloor Planner plans **capacity and the floor**. Material is planned in the companion app **FlowLine Materials
+Planner**. They exchange one CSV each way, keyed by the same job number (`order_id` here = `project_id` in FlowLine):
+
+1. FlowLine exports `material_status.csv`. Load it here with the shop data (upload it, put it in the CSV folder, or
+   drop it in `data/erp_drop`). Every order it lists is gated on FlowLine's material-ready date.
+2. **Data & exports → production_schedule.csv** (also written by `shopfloor run`) goes back to FlowLine, so its need
+   dates, PO messages and inventory landing follow this finite-capacity schedule. Publish a plan version first so
+   the file carries it.
+
+Without FlowLine's file this app uses its own MRP, as before. `python scripts/roundtrip_flowline.py` checks the
+whole loop when both projects sit side by side.
+
 ## Quick Start
 
 ### Windows (One-Click Batch Files)

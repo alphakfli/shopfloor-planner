@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from shopfloor.engine import Scenario, run
+from shopfloor.exchange import production_schedule_csv
 from shopfloor.io import load_path, template_bytes, workbook_bytes
 from shopfloor.models import SCHEMA, settings_to_df
 from shopfloor.reports import (
@@ -72,6 +73,9 @@ def cmd_run(input_path: Path, out_dir: Path, lean: bool = False) -> int:
     (out_dir / "shopfloor_dispatch_sheets.pdf").write_bytes(dispatch_list_pdf(res))
     res.dispatch_list.to_csv(out_dir / "shift_dispatch_list.csv", index=False)
     res.alerts.to_csv(out_dir / "alerts.csv", index=False)
+    (out_dir / "production_schedule.csv").write_bytes(production_schedule_csv(res))   # for FlowLine
+    if res.material_link.get("matched"):
+        print(f"FlowLine material status applied to {res.material_link['matched']} orders.")
     S = res.summary()
     print(
         f"Completed run ({scen.name}): OTD {S['otd_pct']:.1f}% ({S['orders_on_time']}/{S['active_orders']}), "

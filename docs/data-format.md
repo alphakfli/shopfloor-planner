@@ -283,6 +283,17 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | `due_date` | `date` | *(blank)* | Target closure date |
 | `status` | `str` | `Open` | Open | In progress | Done |
 
+## `material_status`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `order_id` | `str` | *(blank)* | Customer order ID = FlowLine project_id (FlowLine's file uses project_id; both are read) |
+| `ctb_status` | `str` | *(blank)* | FlowLine status: Clear to build | Clear by start | At risk | Late | In build |
+| `material_ready_date` | `date` | *(blank)* | Date every part is available (FlowLine material-ready date) |
+| `gating_part` | `str` | *(blank)* | Part that sets the material-ready date (blank = none) |
+| `kit_lines_short` | `int` | `0` | Kit lines still short for builds starting soon |
+| `as_of_date` | `date` | *(blank)* | FlowLine planning date of the export |
+
 ## `actions`
 
 | Column | Type | Default | Description |

@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.0] - 2026-11-26
+
+### Added
+- **Hand-off with FlowLine Materials Planner (`shopfloor.exchange`)**: optional input table `material_status`
+  (FlowLine's `material_status.csv`, keyed on `project_id` = `order_id`). For every order it lists, FlowLine's
+  material-ready date becomes the release gate on every operation (and on its sub-assembly work orders), replacing
+  this app's own MRP gates and shortages for that order; other orders keep the internal MRP. The expedite trade-off
+  scenario uses the same gates.
+- `production_schedule.csv` export (Data & exports, and `shopfloor run`): scheduled start and finish per open order
+  for FlowLine. Orders whose material arrives after the horizon are sent as *After horizon* with no dates.
+- Alerts for a stale FlowLine file (older than 7 days) and FlowLine job numbers that are not orders here.
+- `scripts/roundtrip_flowline.py`: end-to-end check FlowLine → ShopFloor Planner → FlowLine.
+
+### Changed
+- Shared look with FlowLine (`app/ui_common.py`): same colours, header with a suite line, metric cards, chart
+  style; sentence-case tab, section and button names; the due date on the order Gantt is a vertical line.
+
 ## [0.2.0] - 2026-11-26
 
 ### Added & Upgraded (APS Production-Readiness Release)

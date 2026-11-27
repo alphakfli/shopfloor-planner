@@ -36,3 +36,18 @@ This document specifies the deterministic mathematical rules in `src/shopfloor/`
 1. **Dispatch Hierarchy**: `Active Manual Pins (priority_rank)` → `Frozen Horizon Orders (within frozen_days of published plan)` → `In progress` → `Chosen Dispatch Rule`.
 2. **Schedule Stability %**: Comparing live schedule against published SQLite version `vN`:
    $$\text{Schedule Stability \%} = \frac{\text{Active Orders with } |\text{New Finish} - \text{Baseline Finish}| \le 1\text{ day}}{\text{Active Orders}} \times 100$$
+
+
+## 4. Hand-off with FlowLine Materials Planner (`exchange.py`)
+
+1. **Material status in.** `material_status` rows are matched on `order_id` (FlowLine's `project_id` column is read
+   as `order_id`). For each matched order that is not completed:
+   $$\text{Release gate} = \max(\text{As-of},\ \text{FlowLine material-ready},\ \text{design-ready if unapproved})$$
+   Status maps Clear to build → *Ready now*, Clear by start → *Ready by release*, At risk / Late → *Material delay*,
+   In build → *In progress*. The gate applies to every operation (`step_material_gates[(order, 0)]`) and to the
+   order's sub-assembly work orders; this app's own per-step gates and shortages for that order are dropped, so the
+   two apps never disagree. Orders FlowLine does not list keep the internal MRP (`material_source`).
+2. **Production schedule out.** One row per open order: first operation start, last operation finish, status (On
+   time, At risk, Late, Beyond horizon) and bottleneck, stamped with the published plan version. An order whose
+   release gate is after the horizon goes out as *After horizon* with no dates, so FlowLine keeps its own dates and
+   does not read it as a capacity problem.
