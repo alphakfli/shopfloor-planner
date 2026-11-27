@@ -22,3 +22,8 @@ data/erp_drop/*
 !data/erp_drop/.gitkeep
 Claude outputs/
 
+
+# Step-by-step user guide: kept local, never committed
+docs/user-guide.md
+docs/*Guide*.pdf
+scripts/gen_guide_pdf.py

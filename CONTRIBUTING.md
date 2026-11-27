@@ -9,3 +9,4 @@ Contributions, bug reports, and feature suggestions are welcome!
    - `ruff check src app tests scripts`
    - `pytest -q`
 4. Keep sample data strictly fictional (no real company, customer, supplier, or personal names).
+5. Step-by-step user guides are kept outside the repository: do not commit `docs/user-guide.md` or a guide PDF (they are listed in `.gitignore`).

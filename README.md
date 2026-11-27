@@ -70,7 +70,6 @@ For real customer names, contract pricing, and penalty terms:
 
 ## Documentation
 
-- [Step-by-Step Production Planning Guide (Markdown)](docs/user-guide.md) & [Formatted PDF Manual](docs/ShopFloor_Planner_Step_by_Step_Guide.pdf)
 - [APS Scheduling, Levelling & Trade-Off Logic](docs/logic.md)
 - [Input Data Format Reference (19 Tables)](docs/data-format.md)
 - [ERP Mapping Guide (SAP PP & Epicor Kinetic)](docs/erp-mapping.md)
