@@ -726,7 +726,12 @@ def order_book(data: Dataset, sales_orders: pd.DataFrame, order_lines: pd.DataFr
             else:
                 g = str(o.get("gating_factor", "") or "")
                 b = str(o.get("bottleneck_wc", "") or "")
-                c = f"Material: {g}" if g and not g.startswith(("All materials", "On shop floor", "Completed")) else (f"Capacity: {b}" if b and b != "None" else "")
+                parts = []
+                if b and b != "None":
+                    parts.append(f"Capacity: {b}")
+                if g and not g.startswith(("All materials", "On shop floor", "Completed")):
+                    parts.append(f"Material: {g}")
+                c = "; ".join(parts)
         sd = add_workdays(f, pack) if f else None
         p = _d(r.promise_date)
         at = bool(p is not None and r.status not in CLOSED_STATUSES and r.status in COMMITTED_STATUSES
