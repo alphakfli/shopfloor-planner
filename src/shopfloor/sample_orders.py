@@ -8,7 +8,13 @@
 * about 600 order lines from 1 Sep 2026: shipped and closed history, the 16 open work orders as order lines, open stock
   allocations, and new orders waiting at intake, including demo scenarios 1-3 and a few deliberate entry errors;
 * one free acrylic PO (PO-8820) landing on 1 Dec: it is the material wait in demo scenario 2. It arrives the same day
-  the unordered acrylic would, so no existing order moves.
+  the unordered acrylic would, so no existing order moves;
+* for the delivery KPIs and close-out: the promise log (first promises and re-promises with reason codes), order entry
+  events (with the validation errors found on first entry) and work-order actuals (``wo_actuals``) for every finished
+  work order, a few of them outside the close-out tolerances.
+
+Demo scenario 4 (a breakdown) is not planted: the planner records it in the Planning workbench (WC-02 down
+24-27 Nov), which pushes three confirmed lines past their promise.
 """
 
 from __future__ import annotations
@@ -18,7 +24,9 @@ from datetime import date, timedelta
 import numpy as np
 import pandas as pd
 
+from shopfloor.bom_mrp import rolled_material_cost
 from shopfloor.models import Dataset, normalize
+from shopfloor.order_followup import standard_hours
 from shopfloor.order_promise import add_workdays
 
 CUSTOMERS = [  # id, name, default ship-to, standard lead days, class, pack & ship days
@@ -101,6 +109,10 @@ def add_order_promise_sample(data: Dataset) -> Dataset:
     heads: list[dict] = []
     lines: list[dict] = []
     events: list[dict] = []
+    plog: list[dict] = []
+    actuals: list[dict] = []
+    rng2 = np.random.RandomState(7)   # Step B history draws: a second stream, so the order history above stays as it was
+    ts = lambda d, hh=9: f"{d.isoformat()} {hh:02d}:00 UTC"  # noqa: E731
 
     def head(oid, cid, po_no, odate, req, status, by="Order desk", ship_to=None):
         heads.append(dict(order_id=oid, customer_id=cid, po_number=po_no, order_date=_iso(odate), requested_date=_iso(req),
@@ -127,6 +139,11 @@ def add_order_promise_sample(data: Dataset) -> Dataset:
         oid = f"SO-{so_no}"
         so_no += 1
         req = odate + timedelta(days=int(lead_of[cid]) + int(rng.randint(0, 6)))
+        if req > d0 - timedelta(days=2):   # history only: the order was due before the plan date
+            back = (req - (d0 - timedelta(days=2))).days + int(rng2.randint(0, 35))
+            odate, req = odate - timedelta(days=back), req - timedelta(days=back)
+            if odate.weekday() >= 5:
+                odate -= timedelta(days=odate.weekday() - 4)
         nl = int(rng.choice([1, 1, 2, 2, 3]))
         any_open = False
         for n in range(1, nl + 1):
@@ -145,11 +162,31 @@ def add_order_promise_sample(data: Dataset) -> Dataset:
             late = int(rng.randint(1, 7)) if rng.rand() < 0.14 else 0
             shipped = add_workdays(prom, late) if late else prom - timedelta(days=int(rng.randint(0, 2)))
             if shipped >= d0:   # not shipped yet would be an open line; keep history in the past
-                shipped = d0 - timedelta(days=1)
-            status = "Closed" if (d0 - shipped).days > 14 else "Shipped"
+                shipped = d0 - timedelta(days=1 + int(rng2.randint(0, 5)))
+                if not late:    # it shipped on its promise: the promise was that day (never before the request)
+                    prom = max(req, min(prom, shipped))
+            age = (d0 - shipped).days
+            status = "Closed" if age > 7 and not (age <= 21 and rng2.rand() < 0.05) else "Shipped"
             any_open |= status == "Shipped"
             line(oid, n, item, qty, req, prom, method, wo, status, shipped)
             n_lines += 1
+            # promise log: a later promise was either quoted late at entry or re-promised from the requested date
+            first = prom
+            if prom > req and rng2.rand() < 0.55:
+                first = req
+            plog.append(dict(order_id=oid, line_no=n, timestamp=ts(odate + timedelta(days=1)), old_date=None,
+                             new_date=_iso(first), reason_code="First promise", plan_version="History", user="Planner"))
+            if first != prom:
+                reason = str(rng2.choice(["Capacity", "Material shortage", "Customer change", "Quality hold", "Engineering change"],
+                                         p=[0.4, 0.3, 0.15, 0.1, 0.05]))
+                when = min(shipped, max(odate + timedelta(days=2), req - timedelta(days=5)))
+                plog.append(dict(order_id=oid, line_no=n, timestamp=ts(when, 14), old_date=_iso(first), new_date=_iso(prom),
+                                 reason_code=reason, plan_version="History", user="Planner"))
+            if wo:
+                actuals.append(dict(wo=wo, item=item, qty=qty, shipped=shipped, pack=int(pack_of[cid])))
+        errs = int(rng2.choice([1, 2])) if rng2.rand() < 0.05 else 0
+        events.append(dict(order_id=oid, line_no=0, event="Entered", timestamp=ts(odate), user="Order desk",
+                           note=f"{errs} error(s) on first entry", errors=errs))
         head(oid, cid, f"PO-{cid[-2:]}{so_no % 1000:03d}", odate, req, "Shipped" if any_open else "Closed")
 
     # ---- 2. the open work orders of the core sample as order lines
@@ -171,6 +208,10 @@ def add_order_promise_sample(data: Dataset) -> Dataset:
         head(oid, cid, f"PO-{cid[-2:]}{so_no % 1000:03d}", pd.Timestamp(o.order_date).date(), prom,
              {"In production": "In production", "Released": "Released", "Promised": "Promised"}.get(st_, st_))
         line(oid, 1, o.item_id, o.qty, prom, prom, "CTP", o.order_id, st_, shipped, notes=str(o.project_name))
+        plog.append(dict(order_id=oid, line_no=1, timestamp=ts(pd.Timestamp(o.order_date).date() + timedelta(days=1)),
+                         old_date=None, new_date=_iso(prom), reason_code="First promise", plan_version="History", user="Planner"))
+        events.append(dict(order_id=oid, line_no=0, event="Entered", timestamp=ts(pd.Timestamp(o.order_date).date()),
+                           user="Order desk", note="0 error(s) on first entry", errors=0))
 
     # ---- 3. open stock lines promised from stock (allocations against projected stock)
     alloc = [("CU-05", "FG-AFRAME-STD", 8, 2), ("CU-12", "FG-AFRAME-STD", 6, 4), ("CU-17", "FG-AFRAME-STD", 10, 7),
@@ -183,6 +224,8 @@ def add_order_promise_sample(data: Dataset) -> Dataset:
         stt = "Confirmed" if k <= 8 else "Promised"
         head(oid, cid, f"PO-{cid[-2:]}{so_no % 1000:03d}", d0 - timedelta(days=int(lead_of[cid]) - k), req, stt)
         line(oid, 1, item, qty, req, req, "ATP", "", stt)
+        plog.append(dict(order_id=oid, line_no=1, timestamp=ts(d0 - timedelta(days=int(lead_of[cid]) - k)), old_date=None,
+                         new_date=_iso(req), reason_code="First promise", plan_version="From stock", user="Planner"))
 
     # ---- 4. new orders at intake: demo scenarios 1-3 and deliberate entry errors
     entered = d0 - timedelta(days=1)
@@ -205,10 +248,31 @@ def add_order_promise_sample(data: Dataset) -> Dataset:
         for n, (item, qty) in enumerate(lns, start=1):
             line(oid, n, item, qty, req, status=stt, notes=note if n == 1 else "")
         events.append(dict(order_id=oid, line_no=0, event="Entered", timestamp=f"{entered.isoformat()} 15:00 UTC",
-                           user="Order desk", note=note))
+                           user="Order desk", note=note, errors=int("error" in note.lower())))
+
+    # ---- 5. work-order actuals for every finished work order (close-out and production lead time)
+    for o in data.orders[data.orders["status"] == "Completed"].itertuples():
+        cid = cid_of[o.customer]
+        fin = pd.Timestamp(o.actual_finish_date).date() if pd.notna(o.actual_finish_date) else pd.Timestamp(o.due_date).date()
+        actuals.append(dict(wo=o.order_id, item=o.item_id, qty=float(o.qty), shipped=add_workdays(fin, int(pack_of[cid])),
+                            pack=int(pack_of[cid])))
+    tmp = Dataset(**{**vars(data), "items": items, "bom": bom})
+    mat = rolled_material_cost(tmp)
+    lead = {"FG-PYLON-8M": 9, "FG-CHAN-SET": 6, "FG-TOTEM-55": 9, "FG-ROLL-KIT": 3, "FG-WAY-PKG": 6}
+    wo_rows = []
+    for a in actuals:
+        done = add_workdays(a["shipped"], -a["pack"])
+        rel = add_workdays(done, -(lead.get(a["item"], 5) + int(rng2.randint(-1, 3))))
+        q = float(a["qty"]) - (1.0 if rng2.rand() < 0.04 else 0.0)
+        hrs = standard_hours(tmp, a["item"], q) * (1.18 if rng2.rand() < 0.06 else float(rng2.normal(1.02, 0.03)))
+        issued = float(mat.get(a["item"], 0.0)) * q * (1.08 if rng2.rand() < 0.04 else float(rng2.normal(1.0, 0.012)))
+        wo_rows.append(dict(work_order_id=a["wo"], release_date=_iso(rel), completed_date=_iso(done), qty_produced=q,
+                            actual_hours=round(hrs, 1), material_issued=round(issued, 2), notes=""))
 
     return Dataset(**{**vars(data), "items": items, "bom": bom, "purchase_orders": po,
                       "customers": normalize("customers", cust),
                       "sales_orders": normalize("sales_orders", pd.DataFrame(heads)),
                       "order_lines": normalize("order_lines", pd.DataFrame(lines)),
-                      "order_events": normalize("order_events", pd.DataFrame(events))})
+                      "order_events": normalize("order_events", pd.DataFrame(events)),
+                      "promise_log": normalize("promise_log", pd.DataFrame(plog)),
+                      "wo_actuals": normalize("wo_actuals", pd.DataFrame(wo_rows))})
