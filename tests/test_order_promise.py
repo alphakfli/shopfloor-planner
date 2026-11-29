@@ -194,7 +194,8 @@ def test_booking_logs_and_reaches_the_plan(data, base):
     line = out["order_lines"].query("order_id == 'SO-5203'").iloc[0]
     assert line["line_status"] == "Promised" and line["promise_method"] == "CTP" and line["work_order_id"] == res[0]["wo_id"]
     log = out["promise_log"]
-    assert len(log) == 1 and log.iloc[0]["reason_code"] == "First promise" and log.iloc[0]["plan_version"] == "Draft #7"
+    new = log.iloc[len(data.promise_log):]
+    assert len(new) == 1 and new.iloc[0]["reason_code"] == "First promise" and new.iloc[0]["plan_version"] == "Draft #7"
     # approved: the work order is part of the plan and goes out in production_schedule.csv (FlowLine sees it next exchange)
     plan = run(data, Scenario(plan_actions=out["actions"]))
     assert res[0]["wo_id"] in set(production_schedule(plan)["project_id"])
@@ -215,7 +216,7 @@ def test_booking_a_split_writes_two_lines(data, base):
     out = book_order(hdr, res, so, ol, data.promise_log, data.order_events, "Planner A", "Draft #1")
     mine = out["order_lines"][out["order_lines"]["order_id"] == "SO-T"].sort_values("line_no")
     assert mine["promise_method"].tolist() == ["ATP", "CTP"] and mine["qty"].sum() == 40
-    assert len(out["promise_log"]) == 2
+    assert len(out["promise_log"]) - len(data.promise_log) == 2
 
 
 def test_order_book_flags_late_lines(data, base):
