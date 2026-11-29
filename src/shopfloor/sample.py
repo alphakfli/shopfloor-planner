@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 
 from shopfloor.models import Dataset, Settings, normalize
+from shopfloor.sample_orders import add_order_promise_sample
 
 
 def build_sample() -> Dataset:
@@ -498,7 +499,7 @@ def build_sample() -> Dataset:
         columns=["action_id", "area", "order_id", "action", "owner", "due_date", "status", "impact_note"],
     )
 
-    return Dataset(
+    core = Dataset(
         settings=s,
         orders=normalize("orders", orders),
         items=normalize("items", items),
@@ -519,3 +520,4 @@ def build_sample() -> Dataset:
         actions=normalize("actions", actions),
         overrides=normalize("overrides", overrides),
     )
+    return add_order_promise_sample(core)
