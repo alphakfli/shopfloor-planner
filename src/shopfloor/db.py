@@ -67,6 +67,26 @@ class PlanStore:
                     PRIMARY KEY (dataset_key, table_name)
                 );
 
+                CREATE TABLE IF NOT EXISTS plan_drafts (
+                    draft_id      INTEGER PRIMARY KEY AUTOINCREMENT,
+                    dataset_key   TEXT NOT NULL,
+                    name          TEXT NOT NULL,
+                    actions_json  TEXT NOT NULL,
+                    status        TEXT NOT NULL,
+                    proposed_by   TEXT NOT NULL DEFAULT '',
+                    proposed_at   TEXT NOT NULL DEFAULT '',
+                    decided_by    TEXT NOT NULL DEFAULT '',
+                    decided_at    TEXT NOT NULL DEFAULT '',
+                    decision_note TEXT NOT NULL DEFAULT '',
+                    version_id    INTEGER
+                );
+
+                CREATE TABLE IF NOT EXISTS plan_actions (
+                    dataset_key  TEXT PRIMARY KEY,
+                    updated_at   TEXT NOT NULL,
+                    actions_json TEXT NOT NULL
+                );
+
                 CREATE TABLE IF NOT EXISTS plan_versions (
                     version_id    INTEGER PRIMARY KEY AUTOINCREMENT,
                     dataset_key   TEXT NOT NULL,
@@ -79,6 +99,85 @@ class PlanStore:
                     ops_json      TEXT NOT NULL
                 );
                 """
+            )
+
+    # ---- Planning workbench: drafts (proposed by / approved by) and the approved actions in force ----
+    @staticmethod
+    def _now() -> str:
+        return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+    def save_draft(self, dataset_key: str, name: str, actions: list[dict], draft_id: int | None = None) -> int:
+        """Create or update a draft (status Draft). Proposed, approved or rejected drafts are not changed."""
+        with self._conn() as conn:
+            if draft_id is not None:
+                row = conn.execute("SELECT status FROM plan_drafts WHERE draft_id = ?", (draft_id,)).fetchone()
+                if row and row[0] == "Draft":
+                    conn.execute("UPDATE plan_drafts SET name = ?, actions_json = ? WHERE draft_id = ?",
+                                 (name, json.dumps(actions), draft_id))
+                    return int(draft_id)
+            cur = conn.execute(
+                "INSERT INTO plan_drafts (dataset_key, name, actions_json, status) VALUES (?, ?, ?, 'Draft')",
+                (dataset_key, name, json.dumps(actions)),
+            )
+            return int(cur.lastrowid)
+
+    def propose_draft(self, draft_id: int, proposed_by: str) -> None:
+        if not proposed_by.strip():
+            raise ValueError("Enter who proposes the draft.")
+        with self._conn() as conn:
+            conn.execute("UPDATE plan_drafts SET status = 'Proposed', proposed_by = ?, proposed_at = ? WHERE draft_id = ?",
+                         (proposed_by.strip(), self._now(), draft_id))
+
+    def decide_draft(self, draft_id: int, approve: bool, decided_by: str, note: str = "", version_id: int | None = None) -> None:
+        """Approve or reject a proposed draft. The approver must be someone other than the proposer."""
+        d = self.get_draft(draft_id)
+        if d is None or d["status"] != "Proposed":
+            raise ValueError("Only a proposed draft can be approved or rejected.")
+        if not decided_by.strip():
+            raise ValueError("Enter who approves or rejects the draft.")
+        if approve and decided_by.strip().lower() == d["proposed_by"].strip().lower():
+            raise ValueError("The approver must be someone other than the person who proposed it.")
+        with self._conn() as conn:
+            conn.execute(
+                "UPDATE plan_drafts SET status = ?, decided_by = ?, decided_at = ?, decision_note = ?, version_id = ? WHERE draft_id = ?",
+                ("Approved" if approve else "Rejected", decided_by.strip(), self._now(), note.strip(), version_id, draft_id),
+            )
+
+    def get_draft(self, draft_id: int) -> dict | None:
+        with self._conn() as conn:
+            conn.row_factory = sqlite3.Row
+            row = conn.execute("SELECT * FROM plan_drafts WHERE draft_id = ?", (draft_id,)).fetchone()
+        if row is None:
+            return None
+        d = dict(row)
+        d["actions"] = json.loads(d.pop("actions_json"))
+        return d
+
+    def list_drafts(self, dataset_key: str) -> pd.DataFrame:
+        with self._conn() as conn:
+            df = pd.read_sql_query(
+                "SELECT draft_id, name, status, proposed_by, proposed_at, decided_by, decided_at, decision_note, version_id, "
+                "actions_json FROM plan_drafts WHERE dataset_key = ? ORDER BY draft_id DESC",
+                conn, params=(dataset_key,),
+            )
+        df["actions"] = df.pop("actions_json").map(lambda s: len(json.loads(s)))
+        return df
+
+    def delete_draft(self, draft_id: int) -> None:
+        with self._conn() as conn:
+            conn.execute("DELETE FROM plan_drafts WHERE draft_id = ? AND status IN ('Draft', 'Rejected')", (draft_id,))
+
+    def load_plan_actions(self, dataset_key: str) -> list[dict]:
+        with self._conn() as conn:
+            row = conn.execute("SELECT actions_json FROM plan_actions WHERE dataset_key = ?", (dataset_key,)).fetchone()
+        return json.loads(row[0]) if row else []
+
+    def save_plan_actions(self, dataset_key: str, actions: list[dict]) -> None:
+        with self._conn() as conn:
+            conn.execute(
+                "INSERT INTO plan_actions (dataset_key, updated_at, actions_json) VALUES (?, ?, ?) "
+                "ON CONFLICT(dataset_key) DO UPDATE SET updated_at = excluded.updated_at, actions_json = excluded.actions_json",
+                (dataset_key, self._now(), json.dumps(actions)),
             )
 
     # ---- Persistent Editable Tables (actions, countermeasures, overrides) ----

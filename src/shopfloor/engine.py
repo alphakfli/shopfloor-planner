@@ -14,6 +14,7 @@ from shopfloor.levelling import LevellingResult, analyze_levelling_and_tradeoffs
 from shopfloor.models import Dataset, Settings
 from shopfloor.scheduler import ScheduleConfig, ScheduleResult, run_schedule
 from shopfloor.shopfloor_ops import ShopOpsResult, run_shop_ops
+from shopfloor.workbench import Action, apply_actions
 
 
 @dataclass
@@ -32,6 +33,7 @@ class Scenario:
     supplier_delay: dict[str, int] = field(default_factory=dict)
     past_due_arrival_days: int | None = None
     dispatch_horizon_days: int = 10
+    plan_actions: list = field(default_factory=list)   # approved workbench decisions in force (Action or dict)
 
 
 @dataclass
@@ -45,6 +47,7 @@ class PlanResult:
     shop_ops: ShopOpsResult
     alerts: pd.DataFrame
     material_link: dict = field(default_factory=dict)   # what FlowLine's material_status changed
+    plan_action_warnings: list = field(default_factory=list)   # approved decisions that no longer apply
 
     def summary(self) -> dict:
         sk = self.schedule.kpis
@@ -100,6 +103,14 @@ def run(data: Dataset, scenario: Scenario | None = None) -> PlanResult:
     if scen.overtime_trigger is not None:
         s.overtime_trigger = scen.overtime_trigger
 
+    # Approved workbench decisions (holds, authorised overtime, subcontracting, ranks, urgent orders) are part of the plan
+    cfg_extra: dict = {}
+    pa_warn: list = []
+    if scen.plan_actions:
+        data, cfg_extra, pa_warn = apply_actions(
+            data, [a if isinstance(a, Action) else Action.from_dict(a) for a in scen.plan_actions]
+        )
+
     base_mrp, link = apply_material_status(run_mrp(data, s, supplier_delay=scen.supplier_delay, expedite_pos=False), data, s)
     base_sched = run_schedule(
         data,
@@ -109,6 +120,7 @@ def run(data: Dataset, scenario: Scenario | None = None) -> PlanResult:
             dispatch_rule="Priority then Due Date",
             respect_frozen_zone=scen.respect_frozen_zone,
             frozen_plan_ops=scen.frozen_plan_ops,
+            **cfg_extra,
         ),
     )
 
@@ -127,6 +139,7 @@ def run(data: Dataset, scenario: Scenario | None = None) -> PlanResult:
         subcontract_overflow=scen.subcontract_overflow,
         respect_frozen_zone=scen.respect_frozen_zone,
         frozen_plan_ops=scen.frozen_plan_ops,
+        **cfg_extra,
     )
     sched = run_schedule(data, mrp, s, scfg)
     dispatch_df = build_dispatch_list(data, mrp, sched, s, horizon_days=scen.dispatch_horizon_days)
@@ -154,6 +167,7 @@ def run(data: Dataset, scenario: Scenario | None = None) -> PlanResult:
         shop_ops=ops,
         alerts=alerts,
         material_link=link,
+        plan_action_warnings=pa_warn,
     )
 
 

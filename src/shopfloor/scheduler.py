@@ -41,6 +41,10 @@ class ScheduleConfig:
     respect_planned_release: bool = True
     respect_frozen_zone: bool = True
     frozen_plan_ops: pd.DataFrame | None = None
+    # Planning workbench actions (all optional; empty = the plan as before)
+    hold_until: dict | None = None            # order_id -> date: the order starts no earlier than this
+    extra_ot: dict | None = None              # (wc_id, date) -> authorised overtime hours, outside the OT policy
+    force_subcontract: set | None = None      # {(order_id, seq)}: send that operation to the vendor
 
 
 @dataclass
@@ -308,6 +312,12 @@ def run_schedule(
         ot_cap_forced[wid] = oc_f
 
     reg_left = {k: v.copy() for k, v in reg_cap.items()}
+    # Workbench: authorised overtime per work centre and day, usable by any job queued there that day
+    extra_left: dict[tuple[str, int], float] = {}
+    for (x_wc, x_day), x_hrs in (cfg.extra_ot or {}).items():
+        x_i = day_idx_map.get(pd.Timestamp(x_day).date())
+        if x_wc in reg_cap and x_i is not None and float(x_hrs) > 0:
+            extra_left[(x_wc, x_i)] = extra_left.get((x_wc, x_i), 0.0) + float(x_hrs)
     ot_used = {k: np.zeros(len(cal_days), dtype=float) for k in reg_cap}
     reg_used = {k: np.zeros(len(cal_days), dtype=float) for k in reg_cap}
     setup_used = {k: np.zeros(len(cal_days), dtype=float) for k in reg_cap}
@@ -344,12 +354,17 @@ def run_schedule(
     if cfg.respect_frozen_zone and cfg.frozen_plan_ops is not None and not cfg.frozen_plan_ops.empty and s.frozen_days > 0:
         f_df = cfg.frozen_plan_ops.copy()
         f_df["start_date"] = pd.to_datetime(f_df["start_date"], errors="coerce")
-        in_fz = f_df[f_df["start_date"].notna() & (f_df["start_date"].dt.date <= frozen_cutoff)].sort_values(
-            ["start_date", "seq"], ascending=[True, True]
-        )
-        for r_i, fr in enumerate(in_fz.itertuples()):
+        in_fz = f_df[f_df["start_date"].notna() & (f_df["start_date"].dt.date <= frozen_cutoff)]
+        # Frozen orders keep their sequence by first published start
+        for r_i, fr in enumerate(in_fz.sort_values(["start_date", "seq"]).itertuples()):
             if fr.order_id not in frozen_order_rank:
                 frozen_order_rank[fr.order_id] = r_i
+        # Re-book frozen operations in the order the published plan booked them (load_seq; row order for older plans),
+        # not by date: on a fully booked day the partial-day split then matches the published plan exactly.
+        # Orders that are not in the published plan (a rush order) still load after them.
+        if "load_seq" in in_fz.columns:
+            in_fz = in_fz.sort_values("load_seq", kind="stable", na_position="last")
+        for fr in in_fz.itertuples():
             sub_tag = str(getattr(fr, "work_item", fr.product_family))
             f_start = pd.Timestamp(fr.start_date).date()
             key = (str(fr.order_id), sub_tag, int(fr.seq))
@@ -459,6 +474,8 @@ def run_schedule(
         pin_rank, pin_dt, force_ot = ovr_order.get(o.order_id, (9999, None, False))
         if pin_dt is not None:
             earliest = max(s.as_of_date, des_gate, pin_dt)
+        if cfg.hold_until and o.order_id in cfg.hold_until:
+            earliest = max(earliest, pd.Timestamp(cfg.hold_until[o.order_id]).date())
 
         is_frozen = o.order_id in frozen_order_rank
         f_rank = frozen_order_rank.get(o.order_id, 9999)
@@ -573,6 +590,7 @@ def run_schedule(
 
     op_rows: list[dict] = []
     ord_out: list[dict] = []
+    load_counter = [0]
 
     def _schedule_single_step(
         order_row,
@@ -631,10 +649,32 @@ def run_schedule(
 
         pos_days = reg_cap[wc_id][reg_cap[wc_id] > 0]
         avg_job_day = max(1.0, (float(pos_days.mean()) if len(pos_days) else 8.0) * par_share)
+        forced_sub = (
+            bool(cfg.force_subcontract)
+            and (order_row.order_id, int(stp.seq)) in cfg.force_subcontract
+            and not is_sub_assy
+            and bool(wc_row["subcontract_capable"])
+        )
 
         while rem > 1e-6 and d_idx < len(cal_days):
             cur_date = cal_days[d_idx]
             wm = _monday(cur_date)
+
+            # Workbench: this operation goes to the vendor (weekly vendor limit still applies)
+            if forced_sub:
+                take_sub = min(rem, sub_week_left[(wc_id, wm)])
+                if take_sub > 1e-4:
+                    if step_start_idx is None:
+                        step_start_idx = d_idx
+                    sub_used[wc_id][d_idx] += take_sub
+                    sub_week_left[(wc_id, wm)] -= take_sub
+                    rem -= take_sub
+                    step_sub += take_sub
+                    used_subcontract = True
+                    step_end_idx = d_idx
+                if rem > 1e-6:
+                    d_idx += 1
+                continue
 
             # Regular hours available to THIS single job today (capped by par_share of day's total regular cap!)
             job_reg_ceil = reg_cap[wc_id][d_idx] * par_share
@@ -681,6 +721,20 @@ def run_schedule(
                         rem -= take_ot
                         step_ot += take_ot
                         step_end_idx = d_idx
+
+            # Workbench: overtime the supervisor authorised on this work centre today (outside the OT policy)
+            if rem > 1e-6 and extra_left.get((wc_id, d_idx), 0.0) > 1e-4:
+                take_ot = min(rem, extra_left[(wc_id, d_idx)])
+                if step_start_idx is None:
+                    step_start_idx = d_idx
+                extra_left[(wc_id, d_idx)] -= take_ot
+                ot_used[wc_id][d_idx] += take_ot
+                s_take = min(setup_rem, take_ot)
+                setup_used[wc_id][d_idx] += s_take
+                setup_rem -= s_take
+                rem -= take_ot
+                step_ot += take_ot
+                step_end_idx = d_idx
 
             # Realistic Subcontract Overflow (Issue 7 fix: weekly vendor limit + turnaround lead time!)
             if (
@@ -753,6 +807,8 @@ def run_schedule(
             frozen_moved=False,
             frozen_move_reason="",
         )
+        load_counter[0] += 1
+        rec["load_seq"] = load_counter[0]     # order in which this run booked capacity (replayed by the frozen zone)
         return s_dt, next_avail_dt, rec
 
     # Pre-book frozen operations FIRST on their published WC & start date so newly added rush orders

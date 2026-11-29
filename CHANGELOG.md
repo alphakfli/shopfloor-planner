@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.4.0] - 2026-11-29
+
+### Added
+- **Planning workbench** tab (`shopfloor.workbench`, `app/workbench_tab.py`):
+  - *Status of the plan in force*: on track / at risk / late, frozen jobs moved, stability vs the published plan,
+    decisions in force; late and at-risk orders worst first; work centres over the load limit in the next 2 weeks.
+  - *Urgent order check*: for a new order of an existing product family, three options (fit in free capacity,
+    top priority, requested date at least cost with overtime and subcontracting), who slips and by how much, the
+    extra spend and penalty change, and a date to quote. Any option can go into the draft.
+  - *Draft and compare*: changes per order or work centre (run first, pin, hold until a date, allow overtime,
+    authorise overtime hours on a work centre for chosen days, subcontract one operation); live comparison with the
+    plan in force (OTD, late orders, penalty, extra spend, net effect), orders that move with a Gantt, frozen jobs a
+    draft would move; keep up to several options to compare side by side.
+  - *Propose and approve*: drafts are saved, proposed (by name) and approved or rejected by someone else, with a
+    note. Approval publishes a plan version and keeps the decisions in force for every later run until removed.
+- Scheduler: `hold_until`, `extra_ot` (authorised overtime per work centre and day) and `force_subcontract`.
+- Each operation records `load_seq`, the order it booked capacity in.
+
+### Fixed
+- The frozen zone re-books frozen operations in the published plan's booking order, so re-running a published plan
+  no longer moves a frozen job on a fully booked day.
+
 ## [0.3.0] - 2026-11-26
 
 ### Added

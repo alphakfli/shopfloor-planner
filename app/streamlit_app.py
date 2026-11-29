@@ -23,6 +23,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ui_common as ui  # noqa: E402  shared look with FlowLine
+import workbench_tab  # noqa: E402  planning workbench tab
 
 from shopfloor.db import PlanStore, company_state_key
 from shopfloor.engine import Scenario, fmt_money, run
@@ -206,6 +207,7 @@ with st.sidebar:
 
     # Check if a published plan exists in SQLite for frozen-zone anchoring
     latest_vid = store.latest_version_id(dkey)
+    active_actions = store.load_plan_actions(dkey)     # approved workbench decisions in force
     frozen_ops_df = None
     if latest_vid is not None:
         loaded_v = store.get_version_tables(latest_vid)
@@ -308,13 +310,15 @@ with st.sidebar:
         frozen_plan_ops=frozen_ops_df if lock_fz else None,
         supplier_delay={slip_sup: slip_days} if slip_days else {},
         past_due_arrival_days=pdays,
+        plan_actions=active_actions,
     )
     st.caption("Open-source MIT licence · Light-weight APS for MTO shops.")
 
 # ---------------- Run Engine ----------------
 try:
     res = run(data, scen)
-    base_scen = Scenario(respect_frozen_zone=lock_fz, frozen_plan_ops=frozen_ops_df if lock_fz else None)
+    base_scen = Scenario(respect_frozen_zone=lock_fz, frozen_plan_ops=frozen_ops_df if lock_fz else None,
+                         plan_actions=active_actions)
     base_res = run(data, base_scen) if scen.name != "Base case" else res
 except Exception as exc:
     st.error(f"Planner calculation failed: {exc}")
@@ -399,6 +403,7 @@ kcols[5].metric(
 tabs = st.tabs(
     [
         "Overview",
+        "Planning workbench",
         "Schedule",
         "Dispatch list",
         "Plan versions",
@@ -489,9 +494,18 @@ with tabs[0]:
     m4[3].metric("Today's first-pass yield", f"{S['fpy_today_pct']:.1f}%")
 
 # ==============================================================================
-# TAB 1: MASTER SCHEDULE, GANTT & MANUAL OVERRIDES
+# TAB 1: PLANNING WORKBENCH (status, urgent order check, draft and compare, propose and approve)
 # ==============================================================================
 with tabs[1]:
+    workbench_tab.render(
+        data=data, scen=scen, res=res, store=store, dkey=dkey, frozen_ops=frozen_ops_df, lock_fz=lock_fz,
+        active=active_actions, latest_vid=latest_vid, cur=cur,
+    )
+
+# ==============================================================================
+# TAB 1: MASTER SCHEDULE, GANTT & MANUAL OVERRIDES
+# ==============================================================================
+with tabs[2]:
     g_ctrl1, g_ctrl2 = st.columns([1.2, 2.0])
     g_mode = g_ctrl1.radio("Group the Gantt by", ["Order", "Work centre"], horizontal=True)
     fam_filter = g_ctrl2.multiselect(
@@ -572,7 +586,7 @@ with tabs[1]:
 # ==============================================================================
 # TAB 2: PRINTABLE SHIFT DISPATCH LIST
 # ==============================================================================
-with tabs[2]:
+with tabs[3]:
     st.subheader("What to run next, by work centre and shift")
     dl_c1, dl_c2, dl_c3, dl_c4 = st.columns([1.2, 1.0, 1.0, 1.2])
     wc_choices = ["All Work Centres"] + [f"{r.wc_id} — {r.name}" for r in data.work_centers.itertuples()]
@@ -599,7 +613,7 @@ with tabs[2]:
 # ==============================================================================
 # TAB 3: PLAN VERSIONS, FROZEN ZONE & SCHEDULE STABILITY
 # ==============================================================================
-with tabs[3]:
+with tabs[4]:
     st.subheader("Published plans, frozen zone and stability")
     pub_c1, pub_c2, pub_c3 = st.columns([1.2, 2.0, 1.0])
     pub_lbl = pub_c1.text_input("Version label (optional)", placeholder="e.g. Tuesday Morning Official Plan")
@@ -649,7 +663,7 @@ with tabs[3]:
 # ==============================================================================
 # TAB 4: LEVELLING, BALANCING & TRADE-OFFS
 # ==============================================================================
-with tabs[4]:
+with tabs[5]:
     st.subheader("Levelling, line balance and trade-offs")
     t_col1, t_col2 = st.columns([1.05, 1.0])
 
@@ -739,14 +753,15 @@ with tabs[4]:
 # ==============================================================================
 # TAB 5: BOM, MRP & SUB-ASSEMBLIES
 # ==============================================================================
-with tabs[5]:
+with tabs[6]:
     st.subheader("Clear to build, sub-assemblies and supplier POs")
     b_top1, b_top2 = st.columns([1.0, 2.2])
     open_ids = [r.order_id for r in res.mrp.order_readiness.itertuples() if r.status not in (COMPLETED_STATUS, "In progress")]
     sel_ord = b_top1.selectbox(
         "Inspect exploded multi-level BOM for order",
         open_ids,
-        format_func=lambda oid: f"{oid} — {data.orders.set_index('order_id').loc[oid, 'customer']}",
+        # customers from the plan itself, so urgent orders approved in the workbench show too
+        format_func=lambda oid: f"{oid} — {res.mrp.order_readiness.set_index('order_id').loc[oid, 'customer']}",
     )
     if sel_ord:
         rd_row = res.mrp.order_readiness.set_index("order_id").loc[sel_ord]
@@ -789,7 +804,7 @@ with tabs[5]:
 # ==============================================================================
 # TAB 6: DAILY SHOP FLOOR & SQDCC
 # ==============================================================================
-with tabs[6]:
+with tabs[7]:
     ops = res.shop_ops
     st.subheader(f"SQDCC board — {ops.today:%A %d %b %Y} ({s.shop_now_hour:.0f}:00)")
     sq_cols = st.columns(5)
@@ -857,7 +872,7 @@ with tabs[6]:
 # ==============================================================================
 # TAB 7: WORKFORCE, CROSS-TRAINING & ERP HYGIENE
 # ==============================================================================
-with tabs[7]:
+with tabs[8]:
     w_left, w_right = st.columns([1.0, 1.15])
     with w_left:
         st.subheader("Shift staffing vs minimum")
@@ -890,7 +905,7 @@ with tabs[7]:
 # ==============================================================================
 # TAB 8: ALERTS & ACTION LOG
 # ==============================================================================
-with tabs[8]:
+with tabs[9]:
     st.subheader("Alerts")
     f1, f2, f3 = st.columns([1.0, 1.2, 1.2])
     sev_f = f1.multiselect("Severity", ["Critical", "Warning", "Info"], default=["Critical", "Warning", "Info"])
@@ -945,7 +960,7 @@ with tabs[8]:
 # ==============================================================================
 # TAB 9: FIX DATA (correct the uploaded tables in the app)
 # ==============================================================================
-with tabs[9]:
+with tabs[10]:
     st.subheader("Fix the uploaded data")
     st.caption(
         "Pick a table, correct cells, add rows (last line) or delete rows (tick the row, then the bin), then **Apply**. "
@@ -1036,7 +1051,7 @@ with tabs[9]:
 # ==============================================================================
 # TAB 10: DATA & EXPORTS
 # ==============================================================================
-with tabs[10]:
+with tabs[11]:
     st.subheader("Exports")
     e1, e2, e3, e4, e5 = st.columns(5)
     e1.download_button(
