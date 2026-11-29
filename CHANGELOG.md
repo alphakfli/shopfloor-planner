@@ -1,5 +1,24 @@
 # Changelog
 
+## [Unreleased] - Order Promise, step A
+
+### Added
+- **Order promise** tab (`shopfloor.order_promise`, `app/order_promise_tab.py`), see `docs/order-promise.md`:
+  - *Order intake*: orders waiting at intake with their errors and warnings; fix an order in place (item and customer
+    dropdowns) and validate it; enter a new order; upload orders from a CSV or Excel file (one row per line).
+  - *Promise desk*: ATP from projected stock, then CTP against finite capacity and material, then levers when CTP
+    misses the requested date (split shipment, overtime, pull ahead by customer class), each with its cost, the
+    orders that slip and any confirmed promise it breaks; a Gantt preview of the trial work order. Accept books the
+    promise; lines that need capacity are proposed as a Planning workbench draft and join the plan on approval.
+  - *Order book*: open lines with status, booking state, scheduled finish, planned ship date and an at-risk flag with
+    its cause; filters, CSV download, order history, reset.
+- Tables `customers`, `sales_orders`, `order_lines`, `promise_log`, `order_events`; item columns `product_family`,
+  `make_to`, `pack_size`, `obsolete`; settings `order_release_buffer_days`, `default_pack_ship_days`.
+
+### Fixed
+- Planning workbench: frozen operations a draft would move are matched on the work item as well, so sub-assembly and
+  top-level operations that share a sequence number no longer show as moved when nothing moved.
+
 ## [0.4.0] - 2026-11-29
 
 ### Added

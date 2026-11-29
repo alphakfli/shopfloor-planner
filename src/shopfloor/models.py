@@ -40,6 +40,9 @@ class Settings:
     overtime_trigger: str = "late_or_risk"
     overtime_risk_buffer_days: int = 2
     frozen_days: int = 3
+    # Order Promise
+    order_release_buffer_days: int = 1
+    default_pack_ship_days: int = 1
 
 
 @dataclass
@@ -86,6 +89,10 @@ SCHEMA: dict[str, list[tuple[str, str, object, str]]] = {
         ("primary_supplier_id", "str", "", "Default supplier ID for Buy items"),
         ("expedite_fee", "float", 0.0, "Typical air-freight / rush fee to pull in an unplaced order"),
         ("expedite_save_days", "int", 0, "Days saved when expediting a new order"),
+        ("product_family", "str", "", "Order Promise: routing family a finished item is made with (blank = taken from orders)"),
+        ("make_to", "str", "Order", "Order Promise: Stock (shipped from stock, ATP) or Order (made per order, CTP)"),
+        ("pack_size", "int", 1, "Order Promise: order quantity must be a whole multiple of this"),
+        ("obsolete", "bool", False, "Order Promise: True if the item should no longer be sold (warning at intake)"),
     ],
     "bom": [
         ("parent_item", "str", "", "Parent Make item ID"),
@@ -258,6 +265,56 @@ SCHEMA: dict[str, list[tuple[str, str, object, str]]] = {
         ("kit_lines_short", "int", 0, "Kit lines still short for builds starting soon"),
         ("as_of_date", "date", None, "FlowLine planning date of the export"),
     ],
+    "customers": [
+        ("customer_id", "str", "", "Order Promise: customer code (e.g. CU-01)"),
+        ("name", "str", "", "Fictional customer name (matches orders.customer)"),
+        ("default_ship_to", "str", "", "Default delivery address or site"),
+        ("standard_lead_days", "int", 15, "Calendar days the customer normally allows from order to delivery"),
+        ("priority_class", "str", "B", "A | B | C (A customers may pull ahead of C)"),
+        ("pack_ship_days", "int", 1, "Working days from production finish to shipment"),
+    ],
+    "sales_orders": [
+        ("order_id", "str", "", "Sales order number (e.g. SO-5001)"),
+        ("customer_id", "str", "", "Customer code in customers"),
+        ("po_number", "str", "", "Customer purchase order number"),
+        ("order_date", "date", None, "Date the order was received"),
+        ("requested_date", "date", None, "Delivery date the customer asked for (lines may differ)"),
+        ("ship_to", "str", "", "Delivery address or site"),
+        ("status", "str", "Entered", "Entered | Validated | Promised | Confirmed | Released | In production | Completed | Shipped | Closed | On hold | Cancelled"),
+        ("entered_by", "str", "", "Person who entered the order"),
+    ],
+    "order_lines": [
+        ("order_id", "str", "", "Sales order number in sales_orders"),
+        ("line_no", "int", 1, "Line number within the order"),
+        ("item_id", "str", "", "Finished item in items"),
+        ("qty", "float", 1.0, "Ordered quantity"),
+        ("uom", "str", "EA", "Unit of measure"),
+        ("requested_date", "date", None, "Delivery date the customer asked for"),
+        ("promise_date", "date", None, "Delivery date promised to the customer"),
+        ("promise_method", "str", "", "ATP | CTP | Manual (blank until promised)"),
+        ("work_order_id", "str", "", "Work order in orders made for this line (blank for lines filled from stock)"),
+        ("line_status", "str", "Entered", "Entered | Validated | Promised | Confirmed | Released | In production | Completed | Shipped | Closed | On hold | Cancelled"),
+        ("shipped_date", "date", None, "Actual ship date (blank until shipped)"),
+        ("notes", "str", "", "Line note (e.g. split shipment of line 1)"),
+    ],
+    "promise_log": [
+        ("order_id", "str", "", "Sales order number"),
+        ("line_no", "int", 1, "Line number"),
+        ("timestamp", "str", "", "When the promise was made or changed (UTC)"),
+        ("old_date", "date", None, "Previous promise date (blank for the first promise)"),
+        ("new_date", "date", None, "New promise date"),
+        ("reason_code", "str", "", "First promise | Capacity | Material shortage | Customer change | Quality hold | Engineering change | Other"),
+        ("plan_version", "str", "", "Plan version or workbench draft the promise was booked with"),
+        ("user", "str", "", "Person who made the promise"),
+    ],
+    "order_events": [
+        ("order_id", "str", "", "Sales order number"),
+        ("line_no", "int", 0, "Line number (0 = whole order)"),
+        ("event", "str", "", "Entered | Validated | Promised | Confirmed | Released | Completed | Shipped | Closed"),
+        ("timestamp", "str", "", "When it happened (UTC)"),
+        ("user", "str", "", "Person who did it"),
+        ("note", "str", "", "Detail (e.g. number of validation errors on entry)"),
+    ],
     "actions": [
         ("action_id", "str", "", "Action ID"),
         ("area", "str", "", "Planning area"),
@@ -293,6 +350,11 @@ class Dataset:
     actions: pd.DataFrame = field(default_factory=lambda: empty_table("actions"))
     overrides: pd.DataFrame = field(default_factory=lambda: empty_table("overrides"))
     material_status: pd.DataFrame = field(default_factory=lambda: empty_table("material_status"))
+    customers: pd.DataFrame = field(default_factory=lambda: empty_table("customers"))
+    sales_orders: pd.DataFrame = field(default_factory=lambda: empty_table("sales_orders"))
+    order_lines: pd.DataFrame = field(default_factory=lambda: empty_table("order_lines"))
+    promise_log: pd.DataFrame = field(default_factory=lambda: empty_table("promise_log"))
+    order_events: pd.DataFrame = field(default_factory=lambda: empty_table("order_events"))
 
     def supplier_names(self) -> dict[str, str]:
         if self.suppliers.empty:
@@ -375,6 +437,8 @@ def settings_to_df(s: Settings) -> pd.DataFrame:
         ("overtime_trigger", s.overtime_trigger, "When overtime activates: late_or_risk | priority_1_2 | any_queue"),
         ("overtime_risk_buffer_days", str(s.overtime_risk_buffer_days), "Buffer days before due date below which late_or_risk triggers OT"),
         ("frozen_days", str(s.frozen_days), "Frozen horizon working days protected when locking to a published plan"),
+        ("order_release_buffer_days", str(s.order_release_buffer_days), "Order Promise: working days from today before a new work order can start"),
+        ("default_pack_ship_days", str(s.default_pack_ship_days), "Order Promise: working days from finish to shipment when the customer has none"),
     ]
     return pd.DataFrame(rows, columns=["setting", "value", "description"])
 
@@ -402,6 +466,7 @@ def parse_settings(df: pd.DataFrame | None) -> Settings:
         "horizon_weeks", "past_due_arrival_days", "erp_max_age_days",
         "levelling_min_priority", "levelling_min_slack_days", "levelling_max_defer_days",
         "levelling_safety_buffer_days", "overtime_risk_buffer_days", "frozen_days",
+        "order_release_buffer_days", "default_pack_ship_days",
     ):
         if attr in kv:
             try:
@@ -466,6 +531,7 @@ def validate_dataset(data: Dataset) -> list[ValidationIssue]:
     item_ids = set(data.items["item_id"]) - {""}
     wc_ids = set(data.work_centers["wc_id"]) - {""}
     routed_keys = set(data.routings["product_family"]) - {""}
+    routed_items = set(data.items.loc[data.items["product_family"].isin(routed_keys), "item_id"]) if not data.items.empty else set()
 
     # Duplicate primary keys
     if not data.orders.empty:
@@ -502,7 +568,7 @@ def validate_dataset(data: Dataset) -> list[ValidationIssue]:
     for it in data.items.itertuples():
         if float(it.on_hand) < 0 or float(it.std_cost) < 0:
             issues.append(ValidationIssue("error", "items", f"Item {it.item_id} has negative on_hand or std_cost."))
-        if it.item_type == "Make" and it.item_id in bom_parents and it.item_id not in top_items and it.item_id not in routed_keys:
+        if it.item_type == "Make" and it.item_id in bom_parents and it.item_id not in top_items and it.item_id not in routed_keys and it.item_id not in routed_items:
             issues.append(
                 ValidationIssue(
                     "warning",

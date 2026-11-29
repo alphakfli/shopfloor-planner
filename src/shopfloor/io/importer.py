@@ -118,7 +118,7 @@ def workbook_bytes(data: Dataset) -> bytes:
 
 
 # Tables edited in their own app panels (persisted in SQLite), not in the Fix data panel
-FIXABLE_EXCLUDE = ("actions", "countermeasures", "overrides")
+FIXABLE_EXCLUDE = ("actions", "countermeasures", "overrides", "sales_orders", "order_lines", "promise_log", "order_events")
 
 
 def fixable_tables() -> list[str]:

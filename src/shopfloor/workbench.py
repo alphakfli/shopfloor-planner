@@ -290,9 +290,11 @@ def frozen_moves(draft: Evaluation, frozen_ops: pd.DataFrame | None, data: Datas
     if frozen_ops is None or frozen_ops.empty:
         return pd.DataFrame(columns=["order_id", "seq", "wc_id", "published_start", "draft_start"])
     cut = pd.Timestamp(data.settings.as_of_date + timedelta(days=int(data.settings.frozen_days)))
-    f = frozen_ops[pd.to_datetime(frozen_ops["start_date"]) <= cut][["order_id", "seq", "wc_id", "start_date"]]
-    d = draft.schedule.operations[["order_id", "seq", "wc_id", "start_date"]]
-    m = f.merge(d, on=["order_id", "seq", "wc_id"], how="left", suffixes=("_pub", "_draft"))
+    # a sub-assembly operation can share an order, seq and work centre with a top-level one: key on work_item too
+    key = ["order_id", "work_item", "seq", "wc_id"] if "work_item" in frozen_ops.columns else ["order_id", "seq", "wc_id"]
+    f = frozen_ops[pd.to_datetime(frozen_ops["start_date"]) <= cut][key + ["start_date"]]
+    d = draft.schedule.operations[key + ["start_date"]]
+    m = f.merge(d, on=key, how="left", suffixes=("_pub", "_draft"))
     m = m[pd.to_datetime(m["start_date_pub"]) != pd.to_datetime(m["start_date_draft"])]
     return m.rename(columns={"start_date_pub": "published_start", "start_date_draft": "draft_start"}).reset_index(drop=True)
 

@@ -32,6 +32,8 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | `overtime_trigger` | `late_or_risk` | When overtime activates: late_or_risk | priority_1_2 | any_queue |
 | `overtime_risk_buffer_days` | `2` | Buffer days before due date below which late_or_risk triggers OT |
 | `frozen_days` | `3` | Frozen horizon working days protected when locking to a published plan |
+| `order_release_buffer_days` | `1` | Order Promise: working days from today before a new work order can start |
+| `default_pack_ship_days` | `1` | Order Promise: working days from finish to shipment when the customer has none |
 
 ## `orders`
 
@@ -74,6 +76,10 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | `primary_supplier_id` | `str` | *(blank)* | Default supplier ID for Buy items |
 | `expedite_fee` | `float` | `0.0` | Typical air-freight / rush fee to pull in an unplaced order |
 | `expedite_save_days` | `int` | `0` | Days saved when expediting a new order |
+| `product_family` | `str` | *(blank)* | Order Promise: routing family a finished item is made with (blank = taken from orders) |
+| `make_to` | `str` | `Order` | Order Promise: Stock (shipped from stock, ATP) or Order (made per order, CTP) |
+| `pack_size` | `int` | `1` | Order Promise: order quantity must be a whole multiple of this |
+| `obsolete` | `bool` | `False` | Order Promise: True if the item should no longer be sold (warning at intake) |
 
 ## `bom`
 
@@ -293,6 +299,71 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | `gating_part` | `str` | *(blank)* | Part that sets the material-ready date (blank = none) |
 | `kit_lines_short` | `int` | `0` | Kit lines still short for builds starting soon |
 | `as_of_date` | `date` | *(blank)* | FlowLine planning date of the export |
+
+## `customers`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `customer_id` | `str` | *(blank)* | Order Promise: customer code (e.g. CU-01) |
+| `name` | `str` | *(blank)* | Fictional customer name (matches orders.customer) |
+| `default_ship_to` | `str` | *(blank)* | Default delivery address or site |
+| `standard_lead_days` | `int` | `15` | Calendar days the customer normally allows from order to delivery |
+| `priority_class` | `str` | `B` | A | B | C (A customers may pull ahead of C) |
+| `pack_ship_days` | `int` | `1` | Working days from production finish to shipment |
+
+## `sales_orders`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `order_id` | `str` | *(blank)* | Sales order number (e.g. SO-5001) |
+| `customer_id` | `str` | *(blank)* | Customer code in customers |
+| `po_number` | `str` | *(blank)* | Customer purchase order number |
+| `order_date` | `date` | *(blank)* | Date the order was received |
+| `requested_date` | `date` | *(blank)* | Delivery date the customer asked for (lines may differ) |
+| `ship_to` | `str` | *(blank)* | Delivery address or site |
+| `status` | `str` | `Entered` | Entered | Validated | Promised | Confirmed | Released | In production | Completed | Shipped | Closed | On hold | Cancelled |
+| `entered_by` | `str` | *(blank)* | Person who entered the order |
+
+## `order_lines`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `order_id` | `str` | *(blank)* | Sales order number in sales_orders |
+| `line_no` | `int` | `1` | Line number within the order |
+| `item_id` | `str` | *(blank)* | Finished item in items |
+| `qty` | `float` | `1.0` | Ordered quantity |
+| `uom` | `str` | `EA` | Unit of measure |
+| `requested_date` | `date` | *(blank)* | Delivery date the customer asked for |
+| `promise_date` | `date` | *(blank)* | Delivery date promised to the customer |
+| `promise_method` | `str` | *(blank)* | ATP | CTP | Manual (blank until promised) |
+| `work_order_id` | `str` | *(blank)* | Work order in orders made for this line (blank for lines filled from stock) |
+| `line_status` | `str` | `Entered` | Entered | Validated | Promised | Confirmed | Released | In production | Completed | Shipped | Closed | On hold | Cancelled |
+| `shipped_date` | `date` | *(blank)* | Actual ship date (blank until shipped) |
+| `notes` | `str` | *(blank)* | Line note (e.g. split shipment of line 1) |
+
+## `promise_log`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `order_id` | `str` | *(blank)* | Sales order number |
+| `line_no` | `int` | `1` | Line number |
+| `timestamp` | `str` | *(blank)* | When the promise was made or changed (UTC) |
+| `old_date` | `date` | *(blank)* | Previous promise date (blank for the first promise) |
+| `new_date` | `date` | *(blank)* | New promise date |
+| `reason_code` | `str` | *(blank)* | First promise | Capacity | Material shortage | Customer change | Quality hold | Engineering change | Other |
+| `plan_version` | `str` | *(blank)* | Plan version or workbench draft the promise was booked with |
+| `user` | `str` | *(blank)* | Person who made the promise |
+
+## `order_events`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `order_id` | `str` | *(blank)* | Sales order number |
+| `line_no` | `int` | `0` | Line number (0 = whole order) |
+| `event` | `str` | *(blank)* | Entered | Validated | Promised | Confirmed | Released | Completed | Shipped | Closed |
+| `timestamp` | `str` | *(blank)* | When it happened (UTC) |
+| `user` | `str` | *(blank)* | Person who did it |
+| `note` | `str` | *(blank)* | Detail (e.g. number of validation errors on entry) |
 
 ## `actions`
 
