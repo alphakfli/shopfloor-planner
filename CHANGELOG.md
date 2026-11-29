@@ -1,6 +1,20 @@
 # Changelog
 
-## [Unreleased] - Order Promise, step A
+## [Unreleased] - Order Promise
+
+### Added (step B)
+- *Confirmations*: orders that need a confirmation or a revised one (after a re-promise); a one-page PDF
+  (`shopfloor.reports.confirmation`) and a plain-text email draft with requested and promised date per line and split
+  shipments line by line; mark as sent moves the lines to Confirmed; promise history per order.
+- *Re-promise* in the Order book: at-risk lines to their planned ship date with a reason code, logged in `promise_log`.
+- *Close-out*: shipped lines with their work order's actuals checked against the order (qty ±2%), the routing (hours
+  ±10%) and the BOM (material ±5%), plus lines open more than 7 days after shipping; close with a note.
+- *Delivery KPIs*: on-time delivery to promise and to request, production lead time (by family), promise accuracy,
+  order entry accuracy, quoted lead time; weekly trend and a Pareto of late lines by cause.
+- Planning workbench: *Work centre down (breakdown)* change (capacity calendar rows for a date range).
+- Table `wo_actuals`; `order_events.errors`.
+
+### Added (step A)
 
 ### Added
 - **Order promise** tab (`shopfloor.order_promise`, `app/order_promise_tab.py`), see `docs/order-promise.md`:

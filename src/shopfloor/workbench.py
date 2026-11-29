@@ -9,6 +9,7 @@ A draft is a list of actions. Each action changes the inputs of one schedule run
 * ``overtime``      authorise extra overtime hours on a work centre for a date range (outside the OT policy)
 * ``subcontract``   send one operation of an order to the vendor (weekly vendor limit and turnaround apply)
 * ``urgent_order``  add a new order (its product family must already have a routing)
+* ``downtime``      a work centre is down (breakdown or maintenance) for a date range: capacity drops to a % of normal
 
 ``evaluate`` runs MRP and the scheduler only (no levelling analysis), so one evaluation takes about a second.
 """
@@ -33,6 +34,7 @@ ACTION_LABELS = {
     "overtime": "Authorise overtime on a work centre",
     "subcontract": "Subcontract an operation",
     "urgent_order": "Add an urgent order",
+    "downtime": "Work centre down (breakdown)",
 }
 
 
@@ -98,6 +100,11 @@ def describe(a: Action) -> str:
                 f"{_d(p.get('date_from'))} to {_d(p.get('date_to'))} ({days})")
     if k == "subcontract":
         return f"Subcontract {p.get('order_id')} operation {int(p.get('seq', 0))}"
+    if k == "downtime":
+        pct = float(p.get("available_pct", 0))
+        what = "down" if pct <= 0 else f"at {pct:g}% capacity"
+        return (f"{p.get('wc_id')} {what} {_d(p.get('date_from'))} to {_d(p.get('date_to'))}"
+                + (f" ({p['reason']})" if p.get("reason") else ""))
     if k == "urgent_order":
         return (f"Urgent order {p.get('order_id')}: {float(p.get('qty', 0)):g} x {p.get('product_family')} "
                 f"for {p.get('customer')}, due {_d(p.get('due_date'))}, priority {int(p.get('priority', 1))}")
@@ -117,6 +124,14 @@ def validate(a: Action, data: Dataset) -> str | None:
             return f"Work centre {p.get('wc_id')} is not in the plan."
         if _d(p.get("date_from")) is None or _d(p.get("date_to")) is None or float(p.get("hours_per_day", 0)) <= 0:
             return "Overtime needs a date range and hours per day above 0."
+    if a.kind == "downtime":
+        if p.get("wc_id") not in set(data.work_centers["wc_id"]):
+            return f"Work centre {p.get('wc_id')} is not in the plan."
+        d0, d1 = _d(p.get("date_from")), _d(p.get("date_to"))
+        if d0 is None or d1 is None or d1 < d0:
+            return "Downtime needs a date range (from on or before to)."
+        if not 0 <= float(p.get("available_pct", 0)) < 100:
+            return "Capacity left must be from 0 to 99%."
     if a.kind == "subcontract":
         o = data.orders.set_index("order_id").loc[p["order_id"]]
         rt = data.routings[(data.routings["product_family"] == o["product_family"]) & (data.routings["seq"] == int(p.get("seq", 0)))]
@@ -143,6 +158,7 @@ def apply_actions(data: Dataset, actions: list[Action]) -> tuple[Dataset, dict, 
     orders = data.orders.copy()
     ovr = data.overrides.copy()
     ms = data.material_status.copy()
+    cal = data.capacity_calendar.copy()
     hold: dict[str, date] = {}
     extra: dict[tuple[str, date], float] = {}
     subs: set[tuple[str, int]] = set()
@@ -199,7 +215,14 @@ def apply_actions(data: Dataset, actions: list[Action]) -> tuple[Dataset, dict, 
                 d += timedelta(days=1)
         elif a.kind == "subcontract":
             subs.add((p["order_id"], int(p["seq"])))
-    out = replace(data, orders=orders, overrides=ovr, material_status=ms)
+        elif a.kind == "downtime":
+            d = _d(p["date_from"])
+            while d <= _d(p["date_to"]):
+                cal = _add_row("capacity_calendar", cal, {
+                    "date": d, "wc_id": p["wc_id"], "day_type": "Maintenance", "available_pct": float(p.get("available_pct", 0)),
+                    "overtime_hours": 0.0, "reason": p.get("reason") or "Breakdown (planning workbench)"})
+                d += timedelta(days=1)
+    out = replace(data, orders=orders, overrides=ovr, material_status=ms, capacity_calendar=cal)
     cfg_kw = dict(hold_until=hold or None, extra_ot=extra or None, force_subcontract=subs or None)
     return out, cfg_kw, warnings
 

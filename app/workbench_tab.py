@@ -230,6 +230,12 @@ def render(*, data, scen: Scenario, res, store, dkey: str, frozen_ops, lock_fz: 
             p["date_to"] = f[2].date_input("To", value=s.as_of_date + timedelta(days=4), key="wb_ot_to").isoformat()
             p["hours_per_day"] = float(f[3].number_input("Hours a day", min_value=0.5, value=4.0, step=0.5, key="wb_ot_h"))
             p["weekdays_only"] = st.checkbox("Weekdays only", value=True, key="wb_ot_wd")
+        if kind == "downtime":
+            p["wc_id"] = f[0].selectbox("Work centre", list(data.work_centers["wc_id"]), key="wb_dt_wc")
+            p["date_from"] = f[1].date_input("From", value=s.as_of_date + timedelta(days=1), key="wb_dt_from").isoformat()
+            p["date_to"] = f[2].date_input("To", value=s.as_of_date + timedelta(days=2), key="wb_dt_to").isoformat()
+            p["available_pct"] = float(f[3].number_input("Capacity left (%)", min_value=0, max_value=99, value=0, step=10, key="wb_dt_pct"))
+            p["reason"] = st.text_input("Reason", value="Breakdown", key="wb_dt_reason")
         if kind == "subcontract":
             fam = draft_data.orders.set_index("order_id")["product_family"].get(p["order_id"])
             rt = data.routings[data.routings["product_family"] == fam].merge(

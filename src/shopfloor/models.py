@@ -313,7 +313,17 @@ SCHEMA: dict[str, list[tuple[str, str, object, str]]] = {
         ("event", "str", "", "Entered | Validated | Promised | Confirmed | Released | Completed | Shipped | Closed"),
         ("timestamp", "str", "", "When it happened (UTC)"),
         ("user", "str", "", "Person who did it"),
-        ("note", "str", "", "Detail (e.g. number of validation errors on entry)"),
+        ("note", "str", "", "Detail (e.g. reason, option chosen)"),
+        ("errors", "int", 0, "Validation errors found at this event (used for order entry accuracy on Entered)"),
+    ],
+    "wo_actuals": [
+        ("work_order_id", "str", "", "Order Promise close-out: work order in orders (or a closed one from history)"),
+        ("release_date", "date", None, "Date the work order was released to the shop floor"),
+        ("completed_date", "date", None, "Date the last operation was reported"),
+        ("qty_produced", "float", 0.0, "Good quantity produced"),
+        ("actual_hours", "float", 0.0, "Actual hours booked on all operations"),
+        ("material_issued", "float", 0.0, "Material issued to the work order at standard cost"),
+        ("notes", "str", "", "Close-out note"),
     ],
     "actions": [
         ("action_id", "str", "", "Action ID"),
@@ -355,6 +365,7 @@ class Dataset:
     order_lines: pd.DataFrame = field(default_factory=lambda: empty_table("order_lines"))
     promise_log: pd.DataFrame = field(default_factory=lambda: empty_table("promise_log"))
     order_events: pd.DataFrame = field(default_factory=lambda: empty_table("order_events"))
+    wo_actuals: pd.DataFrame = field(default_factory=lambda: empty_table("wo_actuals"))
 
     def supplier_names(self) -> dict[str, str]:
         if self.suppliers.empty:

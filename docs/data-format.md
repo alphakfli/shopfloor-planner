@@ -363,7 +363,20 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | `event` | `str` | *(blank)* | Entered | Validated | Promised | Confirmed | Released | Completed | Shipped | Closed |
 | `timestamp` | `str` | *(blank)* | When it happened (UTC) |
 | `user` | `str` | *(blank)* | Person who did it |
-| `note` | `str` | *(blank)* | Detail (e.g. number of validation errors on entry) |
+| `note` | `str` | *(blank)* | Detail (e.g. reason, option chosen) |
+| `errors` | `int` | `0` | Validation errors found at this event (used for order entry accuracy on Entered) |
+
+## `wo_actuals`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `work_order_id` | `str` | *(blank)* | Order Promise close-out: work order in orders (or a closed one from history) |
+| `release_date` | `date` | *(blank)* | Date the work order was released to the shop floor |
+| `completed_date` | `date` | *(blank)* | Date the last operation was reported |
+| `qty_produced` | `float` | `0.0` | Good quantity produced |
+| `actual_hours` | `float` | `0.0` | Actual hours booked on all operations |
+| `material_issued` | `float` | `0.0` | Material issued to the work order at standard cost |
+| `notes` | `str` | *(blank)* | Close-out note |
 
 ## `actions`
 

@@ -19,9 +19,27 @@ import ui_common as ui
 
 from shopfloor.engine import fmt_money
 from shopfloor.models import normalize
+from shopfloor.order_followup import (
+    HOURS_TOL_PCT,
+    KPI_TARGETS,
+    MATERIAL_TOL_PCT,
+    OPEN_DAYS,
+    QTY_TOL_PCT,
+    close_lines,
+    closeout_table,
+    confirm_order,
+    confirmation_lines,
+    confirmation_queue,
+    confirmation_text,
+    delivery_kpis,
+    kpi_window,
+    repromise,
+)
 from shopfloor.order_promise import (
     CLOSED_STATUSES,
+    CONFIRMED_STATUSES,
     ORDER_ENTRY_COLUMNS,
+    REASON_CODES,
     add_workdays,
     book_order,
     customer_row,
@@ -35,6 +53,7 @@ from shopfloor.order_promise import (
     sync_bookings,
     validate_order,
 )
+from shopfloor.reports.confirmation import confirmation_pdf
 
 TABLES = ("sales_orders", "order_lines", "promise_log", "order_events")
 _W = {"width": "stretch"} if "width" in inspect.signature(st.button).parameters else {"use_container_width": True}
@@ -94,13 +113,19 @@ def render(*, data, scen, res, store, dkey: str, frozen_ops, lock_fz: bool, acti
         return
     st.caption("Take an order, check it, promise a date the plan can keep, and follow it to shipment. Promises that need "
                "capacity are booked as a Planning workbench draft: they join the plan when someone else approves them.")
-    s1, s2, s3 = st.tabs(["Order intake", "Promise desk", "Order book"])
+    s1, s2, s3, s4, s5, s6 = st.tabs(["Order intake", "Promise desk", "Order book", "Confirmations", "Close-out", "Delivery KPIs"])
     with s1:
         _intake(d, t, store, dkey)
     with s2:
         _promise_desk(d, t, store, dkey, scen, res, fz, active, cur)
     with s3:
         _order_book(d, t, store, dkey, res, draft_status, data)
+    with s4:
+        _confirmations(d, t, store, dkey)
+    with s5:
+        _closeout(d, t, store, dkey)
+    with s6:
+        _kpis(d, t, cur)
 
 
 # --------------------------------------------------------------------------- Order intake
@@ -189,7 +214,7 @@ def _fix_order(d, t, store, dkey, oid: str) -> None:
         ol2 = pd.concat([ol[ol["order_id"] != oid], normalize("order_lines", nl)], ignore_index=True)
         n_err = int((iss["severity"] == "error").sum())
         ev = _events(t["order_events"], [dict(order_id=oid, line_no=0, event=stt if stt == "Validated" else "Entered",
-                                              timestamp=now_utc(), user=ss_user(), note=f"{n_err} error(s) after fix")])
+                                              timestamp=now_utc(), user=ss_user(), note=f"{n_err} error(s) after fix", errors=n_err)])
         _save(store, dkey, sales_orders=so2, order_lines=ol2, order_events=ev)
         st.toast(f"{oid} saved: {'validated, ready to promise' if stt == 'Validated' else f'{n_err} error(s) left'}")
         st.rerun()
@@ -218,7 +243,7 @@ def _add_orders(d, t, store, dkey, hdr: pd.DataFrame, lines: pd.DataFrame) -> li
         so = pd.concat([so, normalize("sales_orders", pd.DataFrame([h]))], ignore_index=True)
         ol = pd.concat([ol, ln], ignore_index=True)
         evs.append(dict(order_id=oid, line_no=0, event="Entered", timestamp=now_utc(), user=h.get("entered_by", ""),
-                        note=f"{n_err} error(s) on first entry"))
+                        note=f"{n_err} error(s) on first entry", errors=n_err))
         if stt == "Validated":
             evs.append(dict(order_id=oid, line_no=0, event="Validated", timestamp=now_utc(), user=h.get("entered_by", ""), note=""))
         msgs.append(f"{oid}: {'validated' if stt == 'Validated' else f'{n_err} error(s), fix it in the list above'}.")
@@ -423,6 +448,7 @@ def _order_book(d, t, store, dkey, res, draft_status, data) -> None:
     _table(show, height=min(560, 40 + 35 * len(show)))
     st.download_button("Download the order book (CSV)", v.to_csv(index=False).encode("utf-8"), "order_book.csv", key="op_ob_dl")
 
+    _repromise(d, t, store, dkey, book)
     with st.expander("History of an order"):
         ids = sorted(set(t["sales_orders"]["order_id"]))
         if ids:
@@ -447,3 +473,173 @@ def _order_book(d, t, store, dkey, res, draft_status, data) -> None:
     st.caption(f"Closed, shipped and cancelled lines are left out ({len(t['order_lines'][t['order_lines']['line_status'].isin(CLOSED_STATUSES)])} lines). "
                f"Planned ship = scheduled finish + the customer's pack and ship days; a line is at risk when that passes its promise. "
                f"As of {date.fromisoformat(str(d.settings.as_of_date)):%d %b %Y}.")
+
+
+# --------------------------------------------------------------------------- Re-promise (in the Order book)
+def _repromise(d, t, store, dkey, book) -> None:
+    risky = book[book["at_risk"] & book["status"].isin(CONFIRMED_STATUSES + ("Promised",))]
+    st.markdown("**Re-promise at-risk lines**")
+    if risky.empty:
+        st.caption("No promised or confirmed line is at risk.")
+        return
+    st.caption("A re-promise needs a reason code. The new date is the planned ship date of the plan in force; the order "
+               "then needs a revised confirmation (Confirmations).")
+    idx = risky.set_index(["order_id", "line_no"])
+    keys = [f"{r.order_id}/{int(r.line_no)}" for r in risky.itertuples()]
+
+    def label(k: str) -> str:
+        oid, n = k.split("/")
+        r = idx.loc[(oid, int(n))]
+        return f"{k} · {r['name']} · promised {pd.Timestamp(r['promise_date']):%d %b} → ships {pd.Timestamp(r['planned_ship']):%d %b}"
+
+    pick = st.multiselect("Lines", keys, default=keys, key="op_rp_lines", format_func=label)
+    c1, c2 = st.columns(2)
+    reason = c1.selectbox("Reason code", REASON_CODES, key="op_rp_reason")
+    who = c2.text_input("Your name", key="op_rp_who")
+    if st.button("Re-promise to the planned ship date", key="op_rp_go", disabled=not (pick and who.strip())):
+        ol, log, ev = t["order_lines"], t["promise_log"], t["order_events"]
+        try:
+            for k in pick:
+                oid, n = k.split("/")
+                r = idx.loc[(oid, int(n))]
+                out = repromise(ol, log, ev, oid, int(n), pd.Timestamp(r["planned_ship"]).date(), reason, who, "Plan in force")
+                ol, log, ev = out["order_lines"], out["promise_log"], out["order_events"]
+            _save(store, dkey, order_lines=ol, promise_log=log, order_events=ev)
+            st.toast(f"{len(pick)} line(s) re-promised ({reason}). Send the revised confirmations.")
+            st.rerun()
+        except ValueError as exc:
+            st.error(str(exc))
+
+
+# --------------------------------------------------------------------------- Confirmations
+def _confirmations(d, t, store, dkey) -> None:
+    so, ol = t["sales_orders"], t["order_lines"]
+    q = confirmation_queue(so, ol, t["promise_log"], t["order_events"])
+    c = st.columns(3)
+    c[0].metric("Confirmations to send", int((q["kind"] == "Confirmation").sum()))
+    c[1].metric("Revised confirmations to send", int((q["kind"] == "Revised confirmation").sum()))
+    c[2].metric("Lines confirmed", int(ol["line_status"].isin(CONFIRMED_STATUSES).sum()))
+    st.caption("The app drafts the confirmation (PDF and email text); you send it from your own mail, then mark it sent. "
+               "Sent lines move to Confirmed and keep their date until re-promised.")
+    if len(q):
+        q2 = q.copy()
+        q2["name"] = [customer_row(d, x)["name"] for x in q2["customer_id"]]
+        _table(q2[["order_id", "name", "po_number", "kind", "lines", "reasons"]].rename(
+            columns={"kind": "Needs", "lines": "Lines", "reasons": "Re-promise reasons"}))
+    to_send = set(q["order_id"])
+    ids = q["order_id"].tolist() + sorted(set(so["order_id"]) - to_send)
+    cust_of = so.set_index("order_id")["customer_id"]
+    oid = st.selectbox("Order", ids, key="op_cf_pick",
+                       format_func=lambda x: f"{x} · {customer_row(d, cust_of.get(x, ''))['name']}" + ("  (to send)" if x in to_send else ""))
+    header, _ = order_frames(so, ol, oid)
+    row = q[q["order_id"] == oid]
+    revised = bool(len(row) and row["kind"].iloc[0] == "Revised confirmation")
+    reasons = row["reasons"].iloc[0] if len(row) else ""
+    lines = confirmation_lines(d, ol, oid)
+    if lines["promise_date"].isna().all():
+        st.info("This order has no promise yet: promise it in the Promise desk first.")
+    else:
+        text = confirmation_text(d, header, lines, revised, reasons)
+        st.text_area("Email draft", text, height=300, key=f"op_cf_text_{oid}")
+        b1, b2 = st.columns(2)
+        b1.download_button("Confirmation (PDF)", confirmation_pdf(d, header, lines, revised, reasons),
+                           f"confirmation_{oid}.pdf", mime="application/pdf", key=f"op_cf_pdf_{oid}", **_W)
+        b2.download_button("Email text (TXT)", text.encode("utf-8"), f"confirmation_{oid}.txt", key=f"op_cf_txt_{oid}", **_W)
+        if len(row):
+            who = st.text_input("Your name", key="op_cf_who")
+            if st.button("Mark as sent (lines confirmed)", type="primary", key=f"op_cf_send_{oid}", disabled=not who.strip()):
+                out = confirm_order(so, ol, t["order_events"], oid, who)
+                _save(store, dkey, sales_orders=out["sales_orders"], order_lines=out["order_lines"], order_events=out["order_events"])
+                st.toast(f"{oid} confirmed")
+                st.rerun()
+    st.markdown("**Promise history of this order**")
+    _table(t["promise_log"][t["promise_log"]["order_id"] == oid].rename(
+        columns={"timestamp": "When", "old_date": "Old date", "new_date": "New date", "reason_code": "Reason",
+                 "plan_version": "Booked with", "user": "By"}))
+
+
+# --------------------------------------------------------------------------- Close-out
+def _closeout(d, t, store, dkey) -> None:
+    co = closeout_table(d, t["order_lines"], d.wo_actuals)
+    c = st.columns(3)
+    c[0].metric("Shipped lines to close", len(co))
+    c[1].metric("With findings", int((co["findings"] != "").sum()) if len(co) else 0)
+    c[2].metric(f"Open > {OPEN_DAYS} days after shipping", int(co["findings"].str.contains("Open ").sum()) if len(co) else 0)
+    st.caption(f"Checks per work order (from wo_actuals): quantity produced vs ordered (over or short by more than {QTY_TOL_PCT:g}%), "
+               f"actual vs routing hours (more than {HOURS_TOL_PCT:g}%), material issued vs BOM at standard cost (more than "
+               f"{MATERIAL_TOL_PCT:g}%), and lines still open {OPEN_DAYS} days after shipping. Lines shipped from stock have no work order.")
+    if co.empty:
+        st.success("Nothing waiting for close-out.")
+        return
+    only = st.checkbox("Only lines with findings", key="op_co_only")
+    v = co[co["findings"] != ""] if only else co
+    _table(v.rename(columns={"work_order_id": "Work order", "qty_ordered": "Ordered", "qty_produced": "Produced",
+                             "qty_var_pct": "Qty var %", "std_hours": "Routing h", "actual_hours": "Actual h",
+                             "hours_var_pct": "Hours var %", "bom_material": "BOM material", "material_issued": "Issued",
+                             "material_var_pct": "Material var %", "shipped_date": "Shipped", "days_since_ship": "Days since",
+                             "findings": "Findings"}), height=min(520, 40 + 35 * len(v)))
+    vi = v.set_index(["order_id", "line_no"])
+    keys = [f"{r.order_id}/{int(r.line_no)}" for r in v.itertuples()]
+    pick = st.multiselect("Lines to close", keys, key="op_co_pick")
+    c1, c2 = st.columns(2)
+    who = c1.text_input("Your name", key="op_co_who")
+    note = c2.text_input("Close-out note (e.g. variance explained)", key="op_co_note")
+    flagged = [k for k in pick if vi.loc[(k.split("/")[0], int(k.split("/")[1])), "findings"]]
+    if flagged and not note.strip():
+        st.warning(f"{len(flagged)} selected line(s) have findings: add a note that explains them before closing.")
+    if st.button("Close the selected lines", type="primary", key="op_co_go",
+                 disabled=not (pick and who.strip()) or bool(flagged and not note.strip())):
+        out = close_lines(t["order_lines"], t["order_events"], [(k.split("/")[0], int(k.split("/")[1])) for k in pick], who, note)
+        _save(store, dkey, order_lines=out["order_lines"], order_events=out["order_events"])
+        st.toast(f"{out['closed']} line(s) closed")
+        st.rerun()
+
+
+# --------------------------------------------------------------------------- Delivery KPIs
+def _kpis(d, t, cur) -> None:
+    span = st.radio("Period (by ship date)", ["Last 4 weeks", "Last 12 weeks", "All"], horizontal=True, key="op_kpi_span")
+    start, end = kpi_window(d.settings.as_of_date, {"Last 4 weeks": 4, "Last 12 weeks": 12}.get(span))
+    k = delivery_kpis(d, t["sales_orders"], t["order_lines"], t["promise_log"], t["order_events"], d.wo_actuals, start, end)
+
+    def card(col, label, val, target=None, unit="%", help_=None):
+        if val is None:
+            col.metric(label, "–", help=help_)
+            return
+        delta = None if target is None else f"{val - target:+.1f} vs target {target:g}{unit}"
+        col.metric(label, f"{val:.1f}{unit}", delta, delta_color="normal", help=help_)
+
+    c = st.columns(6)
+    card(c[0], "On time to promise", k.otd_promise, KPI_TARGETS["otd_promise"], help_="Lines shipped on or before the promise date ÷ lines shipped")
+    card(c[1], "On time to request", k.otd_request, KPI_TARGETS["otd_request"], help_="Lines shipped on or before the requested date ÷ lines shipped")
+    card(c[2], "Production lead time", k.lead_time_days, unit=" wd", help_="Average of completion − release, working days")
+    card(c[3], "Promise accuracy", k.promise_accuracy, KPI_TARGETS["promise_accuracy"],
+         help_="Lines never re-promised for an internal reason ÷ lines confirmed")
+    card(c[4], "Order entry accuracy", k.entry_accuracy, KPI_TARGETS["entry_accuracy"],
+         help_="Orders with no validation error on first entry ÷ orders entered")
+    card(c[5], "Quoted lead time", k.quoted_lead_days, unit=" d", help_="Average of promise date − order date (track only)")
+    st.caption(f"{k.lines_shipped} lines shipped in the period. Targets from the Order Promise spec.")
+    left, right = st.columns([1.3, 1])
+    with left:
+        if len(k.weekly):
+            w = k.weekly.melt(id_vars=["week", "lines"], value_vars=["otd_promise", "otd_request"], var_name="kpi", value_name="pct")
+            w["kpi"] = w["kpi"].map({"otd_promise": "To promise", "otd_request": "To request"})
+            fig = px.line(w, x="week", y="pct", color="kpi", markers=True, color_discrete_sequence=[ui.NAVY, ui.AMBER],
+                          labels={"week": "Ship week", "pct": "On-time delivery (%)", "kpi": ""})
+            fig.add_hline(y=KPI_TARGETS["otd_promise"], line_dash="dot", line_color=ui.NAVY,
+                          annotation_text=f"Target to promise {KPI_TARGETS['otd_promise']:g}%")
+            fig.update_yaxes(range=[0, 105])
+            st.plotly_chart(ui.style_fig(fig, height=340, title="On-time delivery by ship week"), **_WP)
+    with right:
+        if len(k.pareto):
+            fig = px.bar(k.pareto, x="cause", y="lines", color_discrete_sequence=[ui.RED], text="lines",
+                         labels={"cause": "", "lines": "Late lines"})
+            fig.add_scatter(x=k.pareto["cause"], y=k.pareto["cum_pct"], yaxis="y2", mode="lines+markers", name="Cumulative %",
+                            line=dict(color=ui.INK))
+            fig.update_layout(yaxis2=dict(overlaying="y", side="right", range=[0, 105], title="Cumulative %"), showlegend=False)
+            st.plotly_chart(ui.style_fig(fig, height=340, title="Lines shipped after the requested date, by cause"), **_WP)
+    st.markdown("**Production lead time by item family** (working days, release to completion)")
+    _table(k.lead_time_by_family.rename(columns={"product_family": "Family", "work_orders": "Work orders", "avg_days": "Average"}))
+    with st.expander(f"Late lines ({len(k.late_lines)})"):
+        ll = k.late_lines[["order_id", "line_no", "item_id", "requested_date", "promise_date", "shipped_date", "days_late", "cause"]]
+        _table(ll.sort_values("days_late", ascending=False).rename(
+            columns={"shipped_date": "Shipped", "days_late": "Days late", "cause": "Cause"}))

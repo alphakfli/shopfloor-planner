@@ -14,7 +14,7 @@ Open-source **finite-capacity production scheduler (APS) and daily shop-floor co
 | **Printable Shift Dispatch Sheets** | Dedicated **Shift Dispatch List** tab + printable landscape PDF (`shopfloor_dispatch_sheets.pdf`, one page per work centre) listing exact `Date × Shift × Seq #` run order |
 | **Data-Driven Levelling & Trade-Off Frontier** | Zero hard-coded plant constants — campaign modes/factors, levelling thresholds, overtime trigger (`late_or_risk`), and capped subcontract lead-times/limits live in tables; simulates **7 strategies** comparing `$0` Lean levers vs paid OT, subcontracting, and PO expediting against late penalties |
 | **Daily SQDCC, Skills Matrix & ERP Hygiene** | Tier 1/2 SQDCC board, intra-shift attainment by hour, downtime Pareto, FPY & CAPAs, operator competency heatmap (`0–4`) with training ROI ranking, and overdue ERP variance tracking |
-| **Order Promise** | Order intake with validation and in-app fixes, a Promise desk that tries stock first (ATP), then capacity and material (CTP) with split shipment, overtime and pull-ahead levers and their cost, booking through the Planning workbench's propose / approve, and an Order book with at-risk lines ([details](docs/order-promise.md)) |
+| **Order Promise** | Order intake with validation and in-app fixes, a Promise desk that tries stock first (ATP), then capacity and material (CTP) with split shipment, overtime and pull-ahead levers and their cost, booking through the Planning workbench's propose / approve, an Order book with at-risk lines and re-promise, customer confirmations (PDF and email draft), work-order close-out with variance checks, and delivery KPIs ([details](docs/order-promise.md)) |
 | **Strict Validation & Automated ERP Drop** | DFS circular BOM loop detection, domain/seq checks, and scheduled ERP folder ingestion (`data/erp_drop/` + `shopfloor import-drop`) |
 
 ---
@@ -72,7 +72,7 @@ For real customer names, contract pricing, and penalty terms:
 ## Documentation
 
 - [APS Scheduling, Levelling & Trade-Off Logic](docs/logic.md)
-- [Input Data Format Reference (24 Tables)](docs/data-format.md)
+- [Input Data Format Reference (25 Tables)](docs/data-format.md)
 - [Order Promise: design decisions and logic](docs/order-promise.md)
 - [ERP Mapping Guide (SAP PP & Epicor Kinetic)](docs/erp-mapping.md)
 
