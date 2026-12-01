@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 
 from shopfloor.models import Dataset, Settings, normalize
+from shopfloor.sample_kaizen import add_kaizen
 from shopfloor.sample_orders import add_order_promise_sample
 
 
@@ -520,4 +521,4 @@ def build_sample() -> Dataset:
         actions=normalize("actions", actions),
         overrides=normalize("overrides", overrides),
     )
-    return add_order_promise_sample(core)
+    return add_kaizen(add_order_promise_sample(core), "sign")
