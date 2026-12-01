@@ -15,6 +15,7 @@ Open-source **finite-capacity production scheduler (APS) and daily shop-floor co
 | **Data-Driven Levelling & Trade-Off Frontier** | Zero hard-coded plant constants — campaign modes/factors, levelling thresholds, overtime trigger (`late_or_risk`), and capped subcontract lead-times/limits live in tables; simulates **7 strategies** comparing `$0` Lean levers vs paid OT, subcontracting, and PO expediting against late penalties |
 | **Daily SQDCC, Skills Matrix & ERP Hygiene** | Tier 1/2 SQDCC board, intra-shift attainment by hour, downtime Pareto, FPY & CAPAs, operator competency heatmap (`0–4`) with training ROI ranking, and overdue ERP variance tracking |
 | **Order Promise** | Order intake with validation and in-app fixes, a Promise desk that tries stock first (ATP), then capacity and material (CTP) with split shipment, overtime and pull-ahead levers and their cost, booking through the Planning workbench's propose / approve, an Order book with at-risk lines and re-promise, customer confirmations (PDF and email draft), work-order close-out with variance checks, and delivery KPIs ([details](docs/order-promise.md)) |
+| **Kaizen & standard work** | Time studies (abnormal cycles left out, rating, allowances, sample-size check) give standard times that reach the routing and the schedule through the Planning workbench's propose / approve; line balancing to takt with an operator loading chart; labour efficiency and utilization by work centre, shift and operator with training follow-up; kaizen events on an A3 (current state from shop-floor data, 5 Whys, fishbone, countermeasures in the countermeasure log, before and after, 30/60/90-day sustain checks, portfolio savings); standard work sheets, work instructions and combination sheets as versioned PDFs ([details](docs/kaizen-standard-work.md)) |
 | **Two sample companies** | Northstar Custom Signs & Graphics (make-to-order sign shop) and Cedarline Box Co. (corrugated sheet plant, high-mix short runs): changeover matrix with setup minutes per run order, sequencing levers with a due-date guard, alternate-machine moves, plant KPIs (OTIF, lead time, setup, uptime, waste, productivity, overtime) ([details](docs/sheet-plant-sample.md)) |
 | **Strict Validation & Automated ERP Drop** | DFS circular BOM loop detection, domain/seq checks, and scheduled ERP folder ingestion (`data/erp_drop/` + `shopfloor import-drop`) |
 
@@ -75,6 +76,7 @@ For real customer names, contract pricing, and penalty terms:
 - [APS Scheduling, Levelling & Trade-Off Logic](docs/logic.md)
 - [Input Data Format Reference (28 Tables)](docs/data-format.md)
 - [Order Promise: design decisions and logic](docs/order-promise.md)
+- [Kaizen & standard work: design decisions and logic](docs/kaizen-standard-work.md)
 - [Second sample company: corrugated sheet plant](docs/sheet-plant-sample.md)
 - [ERP Mapping Guide (SAP PP & Epicor Kinetic)](docs/erp-mapping.md)
 
