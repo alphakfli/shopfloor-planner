@@ -231,6 +231,10 @@ with st.sidebar:
     # Load persistent operational state (actions, countermeasures, manual overrides) from SQLite!
     persisted_actions = store.load_table(dkey, "actions", fallback=data.actions)
     persisted_cm = store.load_table(dkey, "countermeasures", fallback=data.countermeasures)
+    kz_cm = data.countermeasures[(data.countermeasures["event_id"] != "") & ~data.countermeasures["cm_id"].isin(persisted_cm["cm_id"])]
+    if len(kz_cm):   # kaizen countermeasures of the data file join a log saved before the Kaizen module existed
+        persisted_cm = pd.concat([persisted_cm, kz_cm], ignore_index=True)
+        store.save_table(dkey, "countermeasures", persisted_cm)
     persisted_ovr = store.load_table(dkey, "overrides", fallback=data.overrides)
     data = _replace(data, actions=persisted_actions, countermeasures=persisted_cm, overrides=persisted_ovr)
 

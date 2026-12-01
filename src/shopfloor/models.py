@@ -259,6 +259,8 @@ SCHEMA: dict[str, list[tuple[str, str, object, str]]] = {
         ("owner", "str", "", "Assigned leader"),
         ("due_date", "date", None, "Target closure date"),
         ("status", "str", "Open", "Open | In progress | Done"),
+        ("event_id", "str", "", "Kaizen event the countermeasure comes from (blank = raised at the board)"),
+        ("expected_effect", "str", "", "Expected effect on the KPI"),
     ],
     "material_status": [
         ("order_id", "str", "", "Customer order ID = FlowLine project_id (FlowLine's file uses project_id; both are read)"),
@@ -450,6 +452,69 @@ SCHEMA: dict[str, list[tuple[str, str, object, str]]] = {
         ("hours_on_standard", "float", 0.0, "Hours on standard (measured) work"),
         ("hours_paid", "float", 0.0, "Hours paid for the shift"),
     ],
+    "kaizen_events": [
+        ("event_id", "str", "", "Kaizen: event ID (e.g. KZ-01)"),
+        ("title", "str", "", "Event title"),
+        ("event_type", "str", "Quality problem solving", "Setup reduction (SMED) | 5S | Waste walk | Line rebalance | Quality problem solving"),
+        ("area", "str", "", "Work centre the event is on"),
+        ("sponsor", "str", "", "Sponsor"),
+        ("leader", "str", "", "Event leader (owner)"),
+        ("team", "str", "", "Team members, comma separated"),
+        ("start_date", "date", None, "Start of the event"),
+        ("end_date", "date", None, "End of the event"),
+        ("status", "str", "Planned", "Planned | Running | Sustain | Closed"),
+        ("kpi", "str", "", "Linked KPI: setup_min | downtime_min | defects | waste_pct | labour_eff"),
+        ("kpi_filter", "str", "", "Downtime reason or defect type the KPI counts (blank = all)"),
+        ("kpi_unit", "str", "", "Unit of baseline, target and achieved (e.g. min per setup)"),
+        ("baseline", "float", 0.0, "KPI before the event"),
+        ("target", "float", 0.0, "KPI target"),
+        ("target_date", "date", None, "Date the target should be met"),
+        ("achieved", "float", 0.0, "KPI achieved (0 = not yet measured)"),
+        ("study_before", "str", "", "Time study of the old method (time-based events)"),
+        ("study_after", "str", "", "Time study of the new method"),
+        ("line_id", "str", "", "Line the event rebalances"),
+        ("sustain_30", "float", 0.0, "KPI at the 30-day check (0 = not done)"),
+        ("sustain_60", "float", 0.0, "KPI at the 60-day check (0 = not done)"),
+        ("sustain_90", "float", 0.0, "KPI at the 90-day check (0 = not done)"),
+        ("annual_volume", "float", 0.0, "Times a year the KPI saving repeats (setups, weeks...)"),
+        ("savings_rate", "float", 0.0, "Money per unit of KPI saved, per occurrence (labour rate per minute, scrap cost...)"),
+        ("savings_basis", "str", "hours", "hours (hours saved x labour rate) | material (waste reduced x material cost)"),
+    ],
+    "a3": [
+        ("event_id", "str", "", "Kaizen event"),
+        ("background", "str", "", "Why this problem matters"),
+        ("current_state", "str", "", "Current state notes (the charts are pulled from shop-floor data)"),
+        ("target_statement", "str", "", "Measurable goal and date"),
+        ("why_1", "str", "", "5 Whys: why 1"),
+        ("why_2", "str", "", "5 Whys: why 2"),
+        ("why_3", "str", "", "5 Whys: why 3"),
+        ("why_4", "str", "", "5 Whys: why 4"),
+        ("why_5", "str", "", "5 Whys: why 5 (root cause)"),
+        ("fish_man", "str", "", "Fishbone: Man (causes separated by ;)"),
+        ("fish_machine", "str", "", "Fishbone: Machine"),
+        ("fish_method", "str", "", "Fishbone: Method"),
+        ("fish_material", "str", "", "Fishbone: Material"),
+        ("fish_measurement", "str", "", "Fishbone: Measurement"),
+        ("fish_environment", "str", "", "Fishbone: Environment"),
+        ("verified_causes", "str", "", "Causes verified with data, separated by ;"),
+        ("plan", "str", "", "Implementation plan"),
+        ("results", "str", "", "Results notes"),
+        ("follow_up", "str", "", "Follow-up and sustain notes"),
+    ],
+    "doc_revisions": [
+        ("doc_id", "str", "", "Standard work: document ID (e.g. SWS-BND-20)"),
+        ("doc_type", "str", "Standard work sheet", "Standard work sheet | Work instruction | Combination sheet"),
+        ("product_family", "str", "", "Routing step: product family (blank for a work-centre setup)"),
+        ("seq", "int", 0, "Routing step: seq (0 = setup)"),
+        ("wc_id", "str", "", "Work centre"),
+        ("kind", "str", "run", "run | setup"),
+        ("revision", "int", 1, "Revision number"),
+        ("revision_date", "date", None, "Date the revision took effect"),
+        ("approved_by", "str", "", "Person who approved the revision"),
+        ("change_note", "str", "", "What changed"),
+        ("standard_id", "str", "", "Standard the revision is based on"),
+        ("study_id", "str", "", "Time study the element times come from"),
+    ],
     "actions": [
         ("action_id", "str", "", "Action ID"),
         ("area", "str", "", "Planning area"),
@@ -500,6 +565,9 @@ class Dataset:
     standards: pd.DataFrame = field(default_factory=lambda: empty_table("standards"))
     line_balance: pd.DataFrame = field(default_factory=lambda: empty_table("line_balance"))
     labour_log: pd.DataFrame = field(default_factory=lambda: empty_table("labour_log"))
+    kaizen_events: pd.DataFrame = field(default_factory=lambda: empty_table("kaizen_events"))
+    a3: pd.DataFrame = field(default_factory=lambda: empty_table("a3"))
+    doc_revisions: pd.DataFrame = field(default_factory=lambda: empty_table("doc_revisions"))
 
     def supplier_names(self) -> dict[str, str]:
         if self.suppliers.empty:

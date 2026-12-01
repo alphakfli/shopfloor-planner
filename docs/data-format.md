@@ -291,6 +291,8 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | `owner` | `str` | *(blank)* | Assigned leader |
 | `due_date` | `date` | *(blank)* | Target closure date |
 | `status` | `str` | `Open` | Open | In progress | Done |
+| `event_id` | `str` | *(blank)* | Kaizen event the countermeasure comes from (blank = raised at the board) |
+| `expected_effect` | `str` | *(blank)* | Expected effect on the KPI |
 
 ## `material_status`
 
@@ -529,6 +531,78 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | `good_units` | `float` | `0.0` | Good units credited to this operator (the crew's output divided by the crew) |
 | `hours_on_standard` | `float` | `0.0` | Hours on standard (measured) work |
 | `hours_paid` | `float` | `0.0` | Hours paid for the shift |
+
+## `kaizen_events`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `event_id` | `str` | *(blank)* | Kaizen: event ID (e.g. KZ-01) |
+| `title` | `str` | *(blank)* | Event title |
+| `event_type` | `str` | `Quality problem solving` | Setup reduction (SMED) | 5S | Waste walk | Line rebalance | Quality problem solving |
+| `area` | `str` | *(blank)* | Work centre the event is on |
+| `sponsor` | `str` | *(blank)* | Sponsor |
+| `leader` | `str` | *(blank)* | Event leader (owner) |
+| `team` | `str` | *(blank)* | Team members, comma separated |
+| `start_date` | `date` | *(blank)* | Start of the event |
+| `end_date` | `date` | *(blank)* | End of the event |
+| `status` | `str` | `Planned` | Planned | Running | Sustain | Closed |
+| `kpi` | `str` | *(blank)* | Linked KPI: setup_min | downtime_min | defects | waste_pct | labour_eff |
+| `kpi_filter` | `str` | *(blank)* | Downtime reason or defect type the KPI counts (blank = all) |
+| `kpi_unit` | `str` | *(blank)* | Unit of baseline, target and achieved (e.g. min per setup) |
+| `baseline` | `float` | `0.0` | KPI before the event |
+| `target` | `float` | `0.0` | KPI target |
+| `target_date` | `date` | *(blank)* | Date the target should be met |
+| `achieved` | `float` | `0.0` | KPI achieved (0 = not yet measured) |
+| `study_before` | `str` | *(blank)* | Time study of the old method (time-based events) |
+| `study_after` | `str` | *(blank)* | Time study of the new method |
+| `line_id` | `str` | *(blank)* | Line the event rebalances |
+| `sustain_30` | `float` | `0.0` | KPI at the 30-day check (0 = not done) |
+| `sustain_60` | `float` | `0.0` | KPI at the 60-day check (0 = not done) |
+| `sustain_90` | `float` | `0.0` | KPI at the 90-day check (0 = not done) |
+| `annual_volume` | `float` | `0.0` | Times a year the KPI saving repeats (setups, weeks...) |
+| `savings_rate` | `float` | `0.0` | Money per unit of KPI saved, per occurrence (labour rate per minute, scrap cost...) |
+| `savings_basis` | `str` | `hours` | hours (hours saved x labour rate) | material (waste reduced x material cost) |
+
+## `a3`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `event_id` | `str` | *(blank)* | Kaizen event |
+| `background` | `str` | *(blank)* | Why this problem matters |
+| `current_state` | `str` | *(blank)* | Current state notes (the charts are pulled from shop-floor data) |
+| `target_statement` | `str` | *(blank)* | Measurable goal and date |
+| `why_1` | `str` | *(blank)* | 5 Whys: why 1 |
+| `why_2` | `str` | *(blank)* | 5 Whys: why 2 |
+| `why_3` | `str` | *(blank)* | 5 Whys: why 3 |
+| `why_4` | `str` | *(blank)* | 5 Whys: why 4 |
+| `why_5` | `str` | *(blank)* | 5 Whys: why 5 (root cause) |
+| `fish_man` | `str` | *(blank)* | Fishbone: Man (causes separated by ;) |
+| `fish_machine` | `str` | *(blank)* | Fishbone: Machine |
+| `fish_method` | `str` | *(blank)* | Fishbone: Method |
+| `fish_material` | `str` | *(blank)* | Fishbone: Material |
+| `fish_measurement` | `str` | *(blank)* | Fishbone: Measurement |
+| `fish_environment` | `str` | *(blank)* | Fishbone: Environment |
+| `verified_causes` | `str` | *(blank)* | Causes verified with data, separated by ; |
+| `plan` | `str` | *(blank)* | Implementation plan |
+| `results` | `str` | *(blank)* | Results notes |
+| `follow_up` | `str` | *(blank)* | Follow-up and sustain notes |
+
+## `doc_revisions`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `doc_id` | `str` | *(blank)* | Standard work: document ID (e.g. SWS-BND-20) |
+| `doc_type` | `str` | `Standard work sheet` | Standard work sheet | Work instruction | Combination sheet |
+| `product_family` | `str` | *(blank)* | Routing step: product family (blank for a work-centre setup) |
+| `seq` | `int` | `0` | Routing step: seq (0 = setup) |
+| `wc_id` | `str` | *(blank)* | Work centre |
+| `kind` | `str` | `run` | run | setup |
+| `revision` | `int` | `1` | Revision number |
+| `revision_date` | `date` | *(blank)* | Date the revision took effect |
+| `approved_by` | `str` | *(blank)* | Person who approved the revision |
+| `change_note` | `str` | *(blank)* | What changed |
+| `standard_id` | `str` | *(blank)* | Standard the revision is based on |
+| `study_id` | `str` | *(blank)* | Time study the element times come from |
 
 ## `actions`
 

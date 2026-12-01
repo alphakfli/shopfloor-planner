@@ -1,4 +1,4 @@
-"""Kaizen & standard work tab: Time study, Line balance, Labour standards (Step A).
+"""Kaizen & standard work tab: Time study, Line balance, Labour standards, Kaizen (A3) and Standard work.
 
 The study, standard and line tables start from the loaded data and are then kept in SQLite per company, like actions.
 Submitting a study proposes a Planning workbench draft with the new standard; when someone else approves it there, the
@@ -10,18 +10,20 @@ from __future__ import annotations
 import inspect
 from dataclasses import replace
 
+import kaizen_page
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 import ui_common as ui
 
+from shopfloor import kaizen as kz
 from shopfloor import standard_work as sw
 from shopfloor.line_balance import precedence_violations, takt_seconds
 from shopfloor.models import normalize
 from shopfloor.time_study import default_allowance_pct
 from shopfloor.workbench import Action, evaluate
 
-TABLES = ("work_elements", "time_studies", "observations", "standards", "line_balance")
+TABLES = ("work_elements", "time_studies", "observations", "standards", "line_balance", "kaizen_events", "a3", "doc_revisions")
 _W = {"width": "stretch"} if "width" in inspect.signature(st.button).parameters else {"use_container_width": True}
 _WD = {"width": "stretch"} if "width" in inspect.signature(st.dataframe).parameters else {"use_container_width": True}
 _WP = {"width": "stretch"} if "width" in inspect.signature(st.plotly_chart).parameters else {"use_container_width": True}
@@ -75,13 +77,24 @@ def render(*, data, scen, store, dkey: str, frozen_ops, lock_fz: bool, active: l
     d_live = sw.with_actions(d, active)   # routings with the standards and crews in force
     fz = frozen_ops if lock_fz else None
 
-    sub = st.tabs(["Time study", "Line balance", "Labour standards"])
+    events, notes = kz.apply_sustain(d.kaizen_events, data.settings.as_of_date)
+    if notes:
+        _save(store, dkey, kaizen_events=events)
+        d = replace(d, kaizen_events=events)
+        for n in notes:
+            st.toast(n)
+
+    sub = st.tabs(["Kaizen", "Time study", "Line balance", "Labour standards", "Standard work"])
     with sub[0]:
-        _time_study(d, d_live, store, dkey, scen, fz, active)
+        kaizen_page.render(d, d_live, store, dkey)
     with sub[1]:
-        _line_balance(d, d_live, store, dkey)
+        _time_study(d, d_live, store, dkey, scen, fz, active)
     with sub[2]:
+        _line_balance(d, d_live, store, dkey)
+    with sub[3]:
         _labour(d, d_live, store, dkey)
+    with sub[4]:
+        kaizen_page.standard_work(d, store, dkey)
 
 
 # ------------------------------------------------------------------ Time study
