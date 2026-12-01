@@ -8,7 +8,7 @@ unchanged. Planted for the demo scenarios:
 * sheet plant, scenario 2 (line rebalance): the bundling line LN-BND is balanced on 3 stations for 450 unit loads a shift
   (takt 60 s); at 540 (takt 50 s) station 2 is over takt, and moving two elements (E5 label to station 1, E6
   corner boards to station 3) balances it without a fourth person;
-* sheet plant, scenario 3 (labour efficiency gap): SFG-1's afternoon shift runs at 82% labour efficiency; its operators
+* sheet plant, scenario 3 (labour efficiency gap, 16 weeks of labour log): SFG-1's afternoon shift runs at 82% labour efficiency; its operators
   are not yet independent on SFG-1 (skill below 3), the same gap the crew coverage check already shows;
 * sign shop: time studies for 6 routing steps (3 approved, 3 waiting) and the kitting line on WC-07.
 """
@@ -22,6 +22,8 @@ import numpy as np
 import pandas as pd
 
 from shopfloor.models import Dataset, normalize
+from shopfloor.sample_kaizen_events import sheet_events, sign_events
+from shopfloor.standard_docs import DOC_TYPES, new_revision
 
 # symmetric offsets: cycles keep the element's mean exactly, with a realistic spread (about 4%)
 _OFFSETS = {12: np.array([-0.06, 0.04, -0.02, 0.05, -0.03, 0.01, 0.03, -0.05, 0.02, -0.01, 0.06, -0.04]),
@@ -96,7 +98,7 @@ class _Builder:
 
 def _labour_log(data: Dataset, rng: np.random.RandomState, weeks: int, step_of: dict[str, tuple[str, int]],
                 planted: dict[tuple[str, str], float] | None = None) -> pd.DataFrame:
-    """8 weeks of clocked hours per operator: crews of qualified operators on each work centre and shift."""
+    """Weeks of clocked hours per operator: crews of qualified operators on each work centre and shift."""
     d0 = data.settings.as_of_date
     ops = data.operators[data.operators["active"]]
     sk = data.skills.set_index(["operator_id", "wc_id"])["skill_level"].to_dict()
@@ -192,7 +194,7 @@ def _sheet_plant(data: Dataset) -> dict:
     station = {"E1": 1, "E3": 1, "E2": 2, "E5": 2, "E4": 2, "E6": 2, "E7": 3, "E8": 3}
     lb = [dict(line_id="LN-BND", product_family=fam, seq=20, wc_id="BND-1", available_min_shift=450.0, demand_per_shift=450.0,
                element_id=e, station=s, overridden=False, version=1, approved_by="Shipping lead") for e, s in station.items()]
-    ll = _labour_log(data, b.rng, 8, {"FFG-1": ("RSC 1-2 colour", 10), "FFG-2": ("RSC 3-4 colour", 10),
+    ll = _labour_log(data, b.rng, 16, {"FFG-1": ("RSC 1-2 colour", 10), "FFG-2": ("RSC 3-4 colour", 10),
                                      "RDC-1": ("Die-cut tray", 10), "FDC-1": ("Display", 10), "SFG-1": ("Die-cut mailer", 20),
                                      "PRT-1": ("Partition set", 20)},
                      planted={("SFG-1", "Afternoon"): 0.82})
@@ -260,7 +262,7 @@ def _sign_shop(data: Dataset) -> dict:
             step_of.setdefault(r.wc_id, (r.product_family, int(r.seq)))
     for r in data.routings.itertuples():
         step_of.setdefault(r.wc_id, (r.product_family, int(r.seq)))
-    ll = _labour_log(data, b.rng, 8, step_of)
+    ll = _labour_log(data, b.rng, 16, step_of)
     return dict(routings=data.routings, lines=lb, labour=ll, b=b)
 
 
@@ -268,6 +270,20 @@ def add_kaizen(data: Dataset, plant: str) -> Dataset:
     """``plant``: "sheet" (Cedarline Box Co.) or "sign" (Northstar)."""
     out = _sheet_plant(data) if plant == "sheet" else _sign_shop(data)
     b = out["b"]
+    ev = (sheet_events if plant == "sheet" else sign_events)(data, out["labour"])
+    cm = data.countermeasures.copy()
+    for cid, eid in ev["link_cm"].items():
+        cm.loc[cm["cm_id"] == cid, "event_id"] = eid
+    extra = [c for c in ev["cms"] if c["cm_id"] not in set(cm["cm_id"])]
+    cm = normalize("countermeasures", pd.concat([cm, pd.DataFrame(extra)], ignore_index=True))
+    docs = normalize("doc_revisions", None)
+    for st in b.standards:   # first issue of the three documents for every approved standard
+        docs = new_revision(docs, st["product_family"], st["seq"], st["wc_id"], st["kind"], DOC_TYPES, "Quality manager",
+                            "First issue", st["effective_date"], st["standard_id"], st["study_id"])
+    if plant == "sign":
+        docs = new_revision(docs, "Retail Rollout", 70, "WC-07", "run", ["Work instruction"], "Quality manager",
+                            "Store number checked on two faces of the kit box", data.settings.as_of_date - timedelta(days=12),
+                            "STD-02", "TS-S02")
     return replace(
         data, routings=normalize("routings", out["routings"]),
         work_elements=normalize("work_elements", pd.DataFrame(b.elements)),
@@ -275,5 +291,7 @@ def add_kaizen(data: Dataset, plant: str) -> Dataset:
         observations=normalize("observations", pd.DataFrame(b.obs)),
         standards=normalize("standards", pd.DataFrame(b.standards)),
         line_balance=normalize("line_balance", pd.DataFrame(out["lines"])),
-        labour_log=out["labour"],
+        labour_log=ev["labour"], countermeasures=cm,
+        kaizen_events=normalize("kaizen_events", pd.DataFrame(ev["events"])),
+        a3=normalize("a3", pd.DataFrame(ev["a3"])), doc_revisions=docs,
     )
