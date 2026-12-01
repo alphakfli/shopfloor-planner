@@ -77,19 +77,20 @@ def compute_staffing_and_rebalance(data: Dataset) -> tuple[pd.DataFrame, pd.Data
     for b in data.bom.itertuples():
         bom_kids.setdefault(b.parent_item, []).append((b.component_item, float(b.qty_per)))
 
+    # routings grouped once per family (this loop runs for every open order on every schedule run)
+    rt_by_fam = {f: list(g.itertuples()) for f, g in data.routings.groupby("product_family")}
+    item_type = dict(zip(data.items["item_id"], data.items["item_type"], strict=False)) if not items_idx.empty else {}
     for o in open_ords.itertuples():
-        sub = data.routings[
-            (data.routings["product_family"] == o.product_family) & (data.routings["seq"] >= int(o.from_seq))
-        ]
-        for r in sub.itertuples():
+        for r in rt_by_fam.get(o.product_family, []):
+            if int(r.seq) < int(o.from_seq):
+                continue
             rem_f = (1.0 - float(o.current_op_pct_complete) / 100.0) if int(r.seq) == int(o.from_seq) else 1.0
             s_h = 0.0 if (int(r.seq) == int(o.from_seq) and float(o.current_op_pct_complete) > 0) else float(r.setup_hours)
             rt_load[r.wc_id] = rt_load.get(r.wc_id, 0.0) + s_h + float(r.run_hours_per_unit) * float(o.qty) * rem_f
         if o.status != "In progress":
             for comp_id, q_per in bom_kids.get(o.item_id, []):
-                if not items_idx.empty and comp_id in items_idx.index and items_idx.loc[comp_id, "item_type"] == "Make":
-                    sub_rt = data.routings[data.routings["product_family"] == comp_id]
-                    for r in sub_rt.itertuples():
+                if item_type.get(comp_id) == "Make":
+                    for r in rt_by_fam.get(comp_id, []):
                         rt_load[r.wc_id] = rt_load.get(r.wc_id, 0.0) + float(r.setup_hours) + float(r.run_hours_per_unit) * float(o.qty) * q_per
 
     cov_rows: list[dict] = []
@@ -374,35 +375,44 @@ def run_schedule(
 
     # Estimate work content per order (including sub-assembly routings!)
     mrp_idx = mrp.order_readiness.set_index("order_id") if not mrp.order_readiness.empty else pd.DataFrame()
+    mrp_rows = mrp_idx[~mrp_idx.index.duplicated(keep="first")].to_dict("index") if not mrp_idx.empty else {}
     sub_wos_by_ord: dict[str, list] = {}
     if not mrp.sub_work_orders.empty:
         for sw in mrp.sub_work_orders.itertuples():
             sub_wos_by_ord.setdefault(sw.order_id, []).append(sw)
 
+    wc_rows = wc_idx.to_dict("index")   # plain dict lookups: these helpers run for every operation of every order
+    _avg_day: dict[str, float] = {}
+
     def _est_step_days(wc_id: str, qty: float, stp_setup: float, stp_run: float, max_par: int) -> float:
-        wc_row = wc_idx.loc[wc_id]
-        pos_days = reg_cap[wc_id][reg_cap[wc_id] > 0]
-        avg_wc_day = float(pos_days.mean()) if len(pos_days) else 8.0
+        wc_row = wc_rows[wc_id]
+        if wc_id not in _avg_day:
+            pos_days = reg_cap[wc_id][reg_cap[wc_id] > 0]
+            _avg_day[wc_id] = float(pos_days.mean()) if len(pos_days) else 8.0
+        avg_wc_day = _avg_day[wc_id]
         eff_p = min(max(1, int(max_par)), int(wc_row["machines"]), max(1, int(math.ceil(qty))))
         job_day_cap = max(1.0, avg_wc_day * (eff_p / float(wc_row["machines"])))
         return (stp_setup + stp_run * qty) / job_day_cap
+
+    # routing steps per family, sorted by seq, looked up once (the loops below run per order and per schedule run)
+    _rt_steps: dict[str, list] = {f: list(g.sort_values("seq").itertuples()) for f, g in data.routings.groupby("product_family")}
+
+    def _steps(family: str, from_seq: int | None = None) -> list:
+        steps = _rt_steps.get(family, [])
+        return steps if from_seq is None else [r for r in steps if int(r.seq) >= int(from_seq)]
 
     work_est_days: dict[str, float] = {}
     for o in data.orders.itertuples():
         est_d = 0.0
         for sw in sub_wos_by_ord.get(o.order_id, []):
             if sw.has_routing:
-                s_rt = data.routings[data.routings["product_family"] == sw.sub_item_id]
                 sw_d = sum(
                     _est_step_days(r.wc_id, float(sw.net_qty), float(r.setup_hours), float(r.run_hours_per_unit), int(r.max_parallel))
                     + float(r.transfer_batch_days) * (5.0 / 7.0)
-                    for r in s_rt.itertuples()
+                    for r in _steps(sw.sub_item_id)
                 )
                 est_d = max(est_d, sw_d)
-        top_rt = data.routings[
-            (data.routings["product_family"] == o.product_family) & (data.routings["seq"] >= int(o.from_seq))
-        ]
-        for r in top_rt.itertuples():
+        for r in _steps(o.product_family, int(o.from_seq)):
             rem_f = (1.0 - float(o.current_op_pct_complete) / 100.0) if int(r.seq) == int(o.from_seq) else 1.0
             s_h = 0.0 if (int(r.seq) == int(o.from_seq) and float(o.current_op_pct_complete) > 0) else float(r.setup_hours)
             est_d += _est_step_days(r.wc_id, float(o.qty), s_h, float(r.run_hours_per_unit) * rem_f, int(r.max_parallel))
@@ -455,13 +465,10 @@ def run_schedule(
             )
             continue
 
-        gate_dt = (
-            pd.Timestamp(mrp_idx.loc[o.order_id, "release_gate_date"]).date()
-            if (not mrp_idx.empty and o.order_id in mrp_idx.index)
-            else s.as_of_date
-        )
-        ctb_st = str(mrp_idx.loc[o.order_id, "ctb_status"]) if (not mrp_idx.empty and o.order_id in mrp_idx.index) else "Ready now"
-        gating_fac = str(mrp_idx.loc[o.order_id, "gating_factor"]) if (not mrp_idx.empty and o.order_id in mrp_idx.index) else ""
+        mrow = mrp_rows.get(o.order_id)
+        gate_dt = pd.Timestamp(mrow["release_gate_date"]).date() if mrow is not None else s.as_of_date
+        ctb_st = str(mrow["ctb_status"]) if mrow is not None else "Ready now"
+        gating_fac = str(mrow["gating_factor"]) if mrow is not None else ""
         des_dt = pd.Timestamp(o.design_ready_date).date() if pd.notna(o.design_ready_date) else s.as_of_date
         des_gate = max(s.as_of_date, des_dt) if not bool(o.design_approved) else s.as_of_date
 
@@ -609,7 +616,7 @@ def run_schedule(
         """Finite-load one operation respecting max_parallel, per-day calendar, explicit OT trigger,
         subcontract limits/lead-time, and honest beyond-horizon overflow."""
         wc_id = str(stp.wc_id)
-        wc_row = wc_idx.loc[wc_id]
+        wc_row = wc_rows[wc_id]
         machines = max(1, int(wc_row["machines"]))
         eff_par = min(max(1, int(stp.max_parallel)), machines, max(1, int(math.ceil(qty))))
         par_share = eff_par / float(machines)
@@ -878,7 +885,7 @@ def run_schedule(
                     )
                     continue
 
-                sw_steps = list(data.routings[data.routings["product_family"] == sw.sub_item_id].sort_values("seq").itertuples())
+                sw_steps = _steps(sw.sub_item_id)
                 for s_i, stp in enumerate(sw_steps):
                     pkey = (o.order_id, sw.sub_item_id, int(stp.seq))
                     if pkey in prebooked_ops:
@@ -914,13 +921,7 @@ def run_schedule(
                     )
 
         # 2) Schedule top-level parent routing steps
-        top_steps = list(
-            data.routings[
-                (data.routings["product_family"] == o.product_family) & (data.routings["seq"] >= int(o.from_seq))
-            ]
-            .sort_values("seq")
-            .itertuples()
-        )
+        top_steps = _steps(o.product_family, int(o.from_seq))
         cur_dt = item["earliest"]
         for t_i, stp in enumerate(top_steps):
             if ord_beyond:
@@ -941,7 +942,7 @@ def run_schedule(
                         priority=int(o.priority),
                         seq=int(stp.seq),
                         wc_id=str(stp.wc_id),
-                        work_center=str(wc_idx.loc[str(stp.wc_id), "name"]),
+                        work_center=str(wc_rows[str(stp.wc_id)]["name"]),
                         operation=str(stp.operation),
                         max_parallel=int(stp.max_parallel),
                         start_date=pd.NaT,

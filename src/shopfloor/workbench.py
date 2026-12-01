@@ -10,6 +10,7 @@ A draft is a list of actions. Each action changes the inputs of one schedule run
 * ``subcontract``   send one operation of an order to the vendor (weekly vendor limit and turnaround apply)
 * ``urgent_order``  add a new order (its product family must already have a routing)
 * ``downtime``      a work centre is down (breakdown or maintenance) for a date range: capacity drops to a % of normal
+* ``move_wc``       run an order's operation on another work centre of the same department (one that can run the item)
 
 ``evaluate`` runs MRP and the scheduler only (no levelling analysis), so one evaluation takes about a second.
 """
@@ -35,6 +36,7 @@ ACTION_LABELS = {
     "subcontract": "Subcontract an operation",
     "urgent_order": "Add an urgent order",
     "downtime": "Work centre down (breakdown)",
+    "move_wc": "Move an operation to another work centre",
 }
 
 
@@ -100,6 +102,8 @@ def describe(a: Action) -> str:
                 f"{_d(p.get('date_from'))} to {_d(p.get('date_to'))} ({days})")
     if k == "subcontract":
         return f"Subcontract {p.get('order_id')} operation {int(p.get('seq', 0))}"
+    if k == "move_wc":
+        return f"Run {p.get('order_id')} on {p.get('to_wc')} instead of {p.get('from_wc')}"
     if k == "downtime":
         pct = float(p.get("available_pct", 0))
         what = "down" if pct <= 0 else f"at {pct:g}% capacity"
@@ -124,6 +128,22 @@ def validate(a: Action, data: Dataset) -> str | None:
             return f"Work centre {p.get('wc_id')} is not in the plan."
         if _d(p.get("date_from")) is None or _d(p.get("date_to")) is None or float(p.get("hours_per_day", 0)) <= 0:
             return "Overtime needs a date range and hours per day above 0."
+    if a.kind == "move_wc":
+        if p.get("order_id") not in known:
+            return f"Order {p.get('order_id')} is not in the plan."
+        o = data.orders.set_index("order_id").loc[p["order_id"]]
+        wcs = data.work_centers.set_index("wc_id")
+        ops = data.routings[data.routings["product_family"] == o["product_family"]]
+        if p.get("from_wc") not in set(ops["wc_id"]):
+            return f"{p['order_id']} has no operation on {p.get('from_wc')}."
+        if p.get("to_wc") not in wcs.index:
+            return f"Work centre {p.get('to_wc')} is not in the plan."
+        if wcs.loc[p["to_wc"], "department"] != wcs.loc[p["from_wc"], "department"]:
+            return f"{p['to_wc']} is not in the same department as {p['from_wc']}."
+        from shopfloor.sequencing import can_run  # local: sequencing imports this module's neighbours
+        ok, why = can_run(data, str(o["item_id"]), p["to_wc"])
+        if not ok:
+            return why
     if a.kind == "downtime":
         if p.get("wc_id") not in set(data.work_centers["wc_id"]):
             return f"Work centre {p.get('wc_id')} is not in the plan."
@@ -159,6 +179,7 @@ def apply_actions(data: Dataset, actions: list[Action]) -> tuple[Dataset, dict, 
     ovr = data.overrides.copy()
     ms = data.material_status.copy()
     cal = data.capacity_calendar.copy()
+    rts = data.routings.copy()
     hold: dict[str, date] = {}
     extra: dict[tuple[str, date], float] = {}
     subs: set[tuple[str, int]] = set()
@@ -166,7 +187,7 @@ def apply_actions(data: Dataset, actions: list[Action]) -> tuple[Dataset, dict, 
     n = 0
     # urgent orders first, so later actions can refer to them
     for a in sorted(actions, key=lambda x: 0 if x.kind == "urgent_order" else 1):
-        cur = replace(data, orders=orders)
+        cur = replace(data, orders=orders, routings=rts)
         msg = validate(a, cur)
         if msg:
             warnings.append(f"Skipped: {describe(a)}. {msg}")
@@ -215,6 +236,21 @@ def apply_actions(data: Dataset, actions: list[Action]) -> tuple[Dataset, dict, 
                 d += timedelta(days=1)
         elif a.kind == "subcontract":
             subs.add((p["order_id"], int(p["seq"])))
+        elif a.kind == "move_wc":
+            m = orders["order_id"] == p["order_id"]
+            fam = str(orders.loc[m, "product_family"].iloc[0])
+            new_fam = f"{fam} @ {p['to_wc']}"
+            if new_fam not in set(rts["product_family"]):
+                clone = rts[rts["product_family"] == fam].copy()
+                clone["product_family"] = new_fam
+                moved = clone["wc_id"] == p["from_wc"]
+                clone.loc[moved, "wc_id"] = p["to_wc"]
+                peer = rts[rts["wc_id"] == p["to_wc"]]
+                if len(peer):   # run at the target machine's own rates
+                    for col in ("setup_hours", "run_hours_per_unit", "labour_hours_per_unit"):
+                        clone.loc[moved, col] = float(peer[col].median())
+                rts = pd.concat([rts, clone], ignore_index=True)
+            orders.loc[m, "product_family"] = new_fam
         elif a.kind == "downtime":
             d = _d(p["date_from"])
             while d <= _d(p["date_to"]):
@@ -222,7 +258,7 @@ def apply_actions(data: Dataset, actions: list[Action]) -> tuple[Dataset, dict, 
                     "date": d, "wc_id": p["wc_id"], "day_type": "Maintenance", "available_pct": float(p.get("available_pct", 0)),
                     "overtime_hours": 0.0, "reason": p.get("reason") or "Breakdown (planning workbench)"})
                 d += timedelta(days=1)
-    out = replace(data, orders=orders, overrides=ovr, material_status=ms, capacity_calendar=cal)
+    out = replace(data, orders=orders, overrides=ovr, material_status=ms, capacity_calendar=cal, routings=rts)
     cfg_kw = dict(hold_until=hold or None, extra_ot=extra or None, force_subcontract=subs or None)
     return out, cfg_kw, warnings
 

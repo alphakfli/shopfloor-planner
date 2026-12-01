@@ -146,6 +146,8 @@ SCHEMA: dict[str, list[tuple[str, str, object, str]]] = {
         ("subcontract_lead_days", "int", 4, "Calendar days for outside vendor turnaround + transit"),
         ("subcontract_max_hrs_week", "float", 24.0, "Maximum hours per week external vendor can accept"),
         ("min_operators_shift", "int", 2, "Minimum qualified operators needed per active shift"),
+        ("max_colours", "int", 0, "Print stations (0 = not a printing machine / no check)"),
+        ("max_blank_in", "float", 0.0, "Longest blank the machine takes, inches (0 = no check)"),
     ],
     "routings": [
         ("product_family", "str", "", "Product family OR Make sub-assembly item_id (e.g. SUB-CAB-ALU)"),
@@ -295,6 +297,7 @@ SCHEMA: dict[str, list[tuple[str, str, object, str]]] = {
         ("work_order_id", "str", "", "Work order in orders made for this line (blank for lines filled from stock)"),
         ("line_status", "str", "Entered", "Entered | Validated | Promised | Confirmed | Released | In production | Completed | Shipped | Closed | On hold | Cancelled"),
         ("shipped_date", "date", None, "Actual ship date (blank until shipped)"),
+        ("shipped_qty", "float", 0.0, "Quantity shipped (0 = not recorded; in full when it reaches qty)"),
         ("notes", "str", "", "Line note (e.g. split shipment of line 1)"),
     ],
     "promise_log": [
@@ -324,6 +327,42 @@ SCHEMA: dict[str, list[tuple[str, str, object, str]]] = {
         ("actual_hours", "float", 0.0, "Actual hours booked on all operations"),
         ("material_issued", "float", 0.0, "Material issued to the work order at standard cost"),
         ("notes", "str", "", "Close-out note"),
+    ],
+    "sku_specs": [
+        ("item_id", "str", "", "Packaging plant: finished SKU in items"),
+        ("customer_id", "str", "", "Customer the SKU is made for"),
+        ("style", "str", "", "RSC | HSC | Die-cut tray | Die-cut mailer | Display | Partition set"),
+        ("flute", "str", "", "B | C | E | BC (double wall)"),
+        ("wall", "str", "Single", "Single | Double"),
+        ("board_grade", "str", "", "Board grade (e.g. 32 ECT, 48 ECT DW)"),
+        ("liner", "str", "Kraft", "Kraft | White"),
+        ("colours", "int", 0, "Number of print colours (0 = unprinted)"),
+        ("inks", "str", "", "Inks, comma separated, light to dark"),
+        ("die_id", "str", "", "Die (tooling item) for die-cut SKUs"),
+        ("plate_id", "str", "", "Print plate set (tooling item) for printed SKUs"),
+        ("length_in", "float", 0.0, "Box length (in)"),
+        ("width_in", "float", 0.0, "Box width (in)"),
+        ("depth_in", "float", 0.0, "Box depth (in)"),
+        ("ups", "int", 1, "Pieces cut from one sheet"),
+    ],
+    "changeover_matrix": [
+        ("wc_id", "str", "", "Work centre"),
+        ("element", "str", "", "same_sku | size | flute | wall | plate_per_station | ink_light_to_dark | ink_dark_to_light | die | new_tooling"),
+        ("minutes", "float", 0.0, "Minutes this change element adds to a setup on this work centre"),
+    ],
+    "job_log": [
+        ("job_id", "str", "", "Production record (one run of a work order on a work centre)"),
+        ("work_order_id", "str", "", "Work order"),
+        ("item_id", "str", "", "SKU run"),
+        ("wc_id", "str", "", "Work centre"),
+        ("start", "str", "", "Start (YYYY-MM-DD HH:MM)"),
+        ("end", "str", "", "End (YYYY-MM-DD HH:MM)"),
+        ("shift", "str", "Day", "Shift"),
+        ("setup_min", "float", 0.0, "Setup minutes"),
+        ("run_min", "float", 0.0, "Run minutes"),
+        ("good_pcs", "float", 0.0, "Good pieces"),
+        ("waste_pcs", "float", 0.0, "Waste pieces"),
+        ("operator_id", "str", "", "Lead operator"),
     ],
     "actions": [
         ("action_id", "str", "", "Action ID"),
@@ -366,6 +405,9 @@ class Dataset:
     promise_log: pd.DataFrame = field(default_factory=lambda: empty_table("promise_log"))
     order_events: pd.DataFrame = field(default_factory=lambda: empty_table("order_events"))
     wo_actuals: pd.DataFrame = field(default_factory=lambda: empty_table("wo_actuals"))
+    sku_specs: pd.DataFrame = field(default_factory=lambda: empty_table("sku_specs"))
+    changeover_matrix: pd.DataFrame = field(default_factory=lambda: empty_table("changeover_matrix"))
+    job_log: pd.DataFrame = field(default_factory=lambda: empty_table("job_log"))
 
     def supplier_names(self) -> dict[str, str]:
         if self.suppliers.empty:

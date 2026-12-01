@@ -129,10 +129,14 @@ def confirm_order(sales_orders: pd.DataFrame, order_lines: pd.DataFrame, order_e
 
 
 # --------------------------------------------------------------------------- close-out
-def standard_hours(data: Dataset, item_id: str, qty: float) -> float:
-    """Routing hours to make ``qty``: the item's family routing plus routed sub-assemblies in its BOM (setup + run x qty)."""
-    im = item_master(data).set_index("item_id")
-    fam = str(im.loc[item_id, "product_family"]) if item_id in im.index else ""
+def standard_hours(data: Dataset, item_id: str, qty: float, family_of: dict | None = None) -> float:
+    """Routing hours to make ``qty``: the item's family routing plus routed sub-assemblies in its BOM (setup + run x qty).
+
+    ``family_of`` (item -> routing family) can be passed in when this is called for many lines.
+    """
+    if family_of is None:
+        family_of = item_master(data).set_index("item_id")["product_family"].to_dict()
+    fam = str(family_of.get(item_id, ""))
 
     def route(key: str, q: float) -> float:
         rt = data.routings[data.routings["product_family"] == key]
@@ -155,6 +159,7 @@ def closeout_table(data: Dataset, order_lines: pd.DataFrame, wo_actuals: pd.Data
     ln = order_lines[order_lines["line_status"] == "Shipped"].copy()
     act = wo_actuals.drop_duplicates("work_order_id", keep="last").set_index("work_order_id") if len(wo_actuals) else pd.DataFrame()
     mat = rolled_material_cost(data)
+    family_of = item_master(data).set_index("item_id")["product_family"].to_dict()
     rows = []
     for r in ln.itertuples():
         shipped = _d(r.shipped_date)
@@ -168,7 +173,7 @@ def closeout_table(data: Dataset, order_lines: pd.DataFrame, wo_actuals: pd.Data
             if r.work_order_id in act.index:
                 a = act.loc[r.work_order_id]
                 q = float(a["qty_produced"])
-                std_h = standard_hours(data, r.item_id, q)
+                std_h = standard_hours(data, r.item_id, q, family_of)
                 bom = round(float(mat.get(r.item_id, 0.0)) * q, 2)
                 row.update(qty_produced=q, qty_var_pct=_pct(q, float(r.qty)), std_hours=std_h, actual_hours=float(a["actual_hours"]),
                            hours_var_pct=_pct(float(a["actual_hours"]), std_h), bom_material=bom,
