@@ -30,7 +30,7 @@ def test_both_samples_have_kaizen_data(box, sign):
         assert not [i for i in validate_dataset(d) if i.severity == "error"]
         assert len(d.time_studies) == n_studies and len(d.work_elements) > 20
         assert set(d.observations["study_id"]) == set(d.time_studies["study_id"])
-        assert d.labour_log["date"].nunique() == 40                     # 8 weeks of working days
+        assert d.labour_log["date"].nunique() == 80                     # 16 weeks of working days
         assert len(sw.lines(d)) == 1
     assert (sign.time_studies["status"] == "Approved").sum() == 3
     # approved sample standards are what the routing already holds, so the plan is unchanged
