@@ -11,6 +11,8 @@ A draft is a list of actions. Each action changes the inputs of one schedule run
 * ``urgent_order``  add a new order (its product family must already have a routing)
 * ``downtime``      a work centre is down (breakdown or maintenance) for a date range: capacity drops to a % of normal
 * ``move_wc``       run an order's operation on another work centre of the same department (one that can run the item)
+* ``standard``      an approved labour standard (Kaizen & standard work): new run hours, or setup hours scaled
+* ``crew``          an approved line rebalance: the crew size of a routing step
 
 ``evaluate`` runs MRP and the scheduler only (no levelling analysis), so one evaluation takes about a second.
 """
@@ -37,6 +39,8 @@ ACTION_LABELS = {
     "urgent_order": "Add an urgent order",
     "downtime": "Work centre down (breakdown)",
     "move_wc": "Move an operation to another work centre",
+    "standard": "Approve a labour standard",
+    "crew": "Change the crew of a routing step",
 }
 
 
@@ -109,6 +113,15 @@ def describe(a: Action) -> str:
         what = "down" if pct <= 0 else f"at {pct:g}% capacity"
         return (f"{p.get('wc_id')} {what} {_d(p.get('date_from'))} to {_d(p.get('date_to'))}"
                 + (f" ({p['reason']})" if p.get("reason") else ""))
+    if k == "standard":
+        from shopfloor.standard_work import step_label
+        what = step_label(p.get("product_family", ""), int(p.get("seq", 0)), p.get("wc_id", ""), p.get("standard_kind", "run"))
+        if p.get("standard_kind") == "setup":
+            return f"Standard {p.get('standard_id')}: {what}, setup x {float(p.get('setup_factor', 1)):.2f}"
+        return (f"Standard {p.get('standard_id')}: {what}, {float(p.get('run_hours_per_unit', 0)) * 3600:.2f} s per unit, "
+                f"crew {int(p.get('crew_size', 0))}")
+    if k == "crew":
+        return f"Crew of {p.get('product_family')} op {int(p.get('seq', 0))}: {int(p.get('crew_size', 0))} people"
     if k == "urgent_order":
         return (f"Urgent order {p.get('order_id')}: {float(p.get('qty', 0)):g} x {p.get('product_family')} "
                 f"for {p.get('customer')}, due {_d(p.get('due_date'))}, priority {int(p.get('priority', 1))}")
@@ -160,6 +173,18 @@ def validate(a: Action, data: Dataset) -> str | None:
         wc = data.work_centers.set_index("wc_id").loc[rt.iloc[0]["wc_id"]]
         if not bool(wc["subcontract_capable"]):
             return f"{rt.iloc[0]['wc_id']} cannot subcontract (subcontract_capable is off)."
+    if a.kind in ("standard", "crew"):
+        fam, wc = str(p.get("product_family", "")), str(p.get("wc_id", ""))
+        rt = data.routings
+        if fam:
+            if ((rt["product_family"] == fam) & (rt["seq"] == int(p.get("seq", 0)))).sum() == 0:
+                return f"{fam} has no operation {p.get('seq')}."
+        elif wc not in set(rt["wc_id"]):
+            return f"No routing step runs on {wc}."
+        if a.kind == "crew" and int(p.get("crew_size", 0)) < 1:
+            return "The crew must be at least 1."
+        if a.kind == "standard" and p.get("standard_kind") != "setup" and float(p.get("run_hours_per_unit", 0)) <= 0:
+            return "The standard needs run hours above 0."
     if a.kind == "urgent_order":
         if not str(p.get("order_id", "")).strip():
             return "The urgent order needs an order number."
@@ -180,13 +205,14 @@ def apply_actions(data: Dataset, actions: list[Action]) -> tuple[Dataset, dict, 
     ms = data.material_status.copy()
     cal = data.capacity_calendar.copy()
     rts = data.routings.copy()
+    mx = data.changeover_matrix.copy()
     hold: dict[str, date] = {}
     extra: dict[tuple[str, date], float] = {}
     subs: set[tuple[str, int]] = set()
     as_of = data.settings.as_of_date
     n = 0
-    # urgent orders first, so later actions can refer to them
-    for a in sorted(actions, key=lambda x: 0 if x.kind == "urgent_order" else 1):
+    # urgent orders first (later actions can refer to them), then standards and crews (they change the routings)
+    for a in sorted(actions, key=lambda x: {"urgent_order": 0, "standard": 1, "crew": 1}.get(x.kind, 2)):
         cur = replace(data, orders=orders, routings=rts)
         msg = validate(a, cur)
         if msg:
@@ -251,6 +277,12 @@ def apply_actions(data: Dataset, actions: list[Action]) -> tuple[Dataset, dict, 
                         clone.loc[moved, col] = float(peer[col].median())
                 rts = pd.concat([rts, clone], ignore_index=True)
             orders.loc[m, "product_family"] = new_fam
+        elif a.kind == "standard":
+            from shopfloor.standard_work import apply_standard
+            rts, mx = apply_standard(rts, mx, p)
+        elif a.kind == "crew":
+            from shopfloor.standard_work import apply_crew
+            rts = apply_crew(rts, data.work_centers, p)
         elif a.kind == "downtime":
             d = _d(p["date_from"])
             while d <= _d(p["date_to"]):
@@ -258,7 +290,8 @@ def apply_actions(data: Dataset, actions: list[Action]) -> tuple[Dataset, dict, 
                     "date": d, "wc_id": p["wc_id"], "day_type": "Maintenance", "available_pct": float(p.get("available_pct", 0)),
                     "overtime_hours": 0.0, "reason": p.get("reason") or "Breakdown (planning workbench)"})
                 d += timedelta(days=1)
-    out = replace(data, orders=orders, overrides=ovr, material_status=ms, capacity_calendar=cal, routings=rts)
+    out = replace(data, orders=orders, overrides=ovr, material_status=ms, capacity_calendar=cal, routings=rts,
+                  changeover_matrix=mx)
     cfg_kw = dict(hold_until=hold or None, extra_ot=extra or None, force_subcontract=subs or None)
     return out, cfg_kw, warnings
 

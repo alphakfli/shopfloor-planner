@@ -22,7 +22,7 @@ def build_dispatch_list(
     cols = [
         "wc_id", "work_center", "date", "shift", "run_seq", "order_id", "work_item",
         "customer", "operation", "colour_group", "setup_hours", "run_hours",
-        "shift_allocated_hrs", "lock_state", "gate_status", "due_date",
+        "shift_allocated_hrs", "crew", "lock_state", "gate_status", "due_date",
     ]
     if sched.operations.empty or data.work_centers.empty:
         return pd.DataFrame(columns=cols)
@@ -34,6 +34,8 @@ def build_dispatch_list(
         (r.wc_id, pd.Timestamp(r.date).date()): float(r.regular_capacity + r.overtime_capacity)
         for r in sched.daily_wc_load.itertuples()
     }
+
+    crew_of = {(r.product_family, int(r.seq)): int(r.crew_size) for r in data.routings.itertuples() if int(r.crew_size) > 0}
 
     end_cutoff = s.as_of_date + timedelta(days=max(1, int(horizon_days)))
     ops = sched.operations[sched.operations["start_date"].notna()].copy()
@@ -68,6 +70,8 @@ def build_dispatch_list(
             cur_dt = s_dt
             first_slice = True
             guard = 0
+            rkey = op.work_item if bool(getattr(op, "is_sub_assembly", False)) else op.product_family
+            crew = crew_of.get((rkey, int(op.seq)), int(wc_row["min_operators_shift"]))
 
             while rem_h > 1e-3 and cur_dt <= end_cutoff and guard < 60:
                 guard += 1
@@ -109,6 +113,7 @@ def build_dispatch_list(
                             setup_hours=round(float(op.setup_hours) if first_slice else 0.0, 2),
                             run_hours=round(max(0.0, take - (float(op.setup_hours) if first_slice else 0.0)), 2),
                             shift_allocated_hrs=round(take, 2),
+                            crew=crew,
                             lock_state=lock_st,
                             gate_status=gate_st,
                             due_date=due_ts,

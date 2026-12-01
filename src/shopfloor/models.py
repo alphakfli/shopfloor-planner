@@ -159,6 +159,7 @@ SCHEMA: dict[str, list[tuple[str, str, object, str]]] = {
         ("labour_hours_per_unit", "float", 1.0, "Direct operator hours per unit"),
         ("max_parallel", "int", 1, "Max parallel machines one job can occupy at once on this step (>= 1)"),
         ("transfer_batch_days", "int", 0, "Cure / dry / queue calendar lag days after step finishes"),
+        ("crew_size", "int", 0, "People on this step while it runs (0 = the work centre's min_operators_shift)"),
     ],
     "capacity_calendar": [
         ("date", "date", None, "Exact calendar date for holiday, PM, or Saturday overtime (optional if week_start set)"),
@@ -364,6 +365,91 @@ SCHEMA: dict[str, list[tuple[str, str, object, str]]] = {
         ("waste_pcs", "float", 0.0, "Waste pieces"),
         ("operator_id", "str", "", "Lead operator"),
     ],
+    "work_elements": [
+        ("element_id", "str", "", "Kaizen: work element ID (e.g. EL-BND-01)"),
+        ("product_family", "str", "", "Routing step: product family (blank with a setup element = every step on the work centre)"),
+        ("seq", "int", 0, "Routing step: operation seq (0 = setup of the work centre)"),
+        ("wc_id", "str", "", "Work centre"),
+        ("item_id", "str", "", "Item the element was defined on (optional)"),
+        ("kind", "str", "run", "run (per unit or cycle) | setup (per changeover)"),
+        ("element_no", "int", 1, "Order of the element within the step"),
+        ("description", "str", "", "What the operator or machine does"),
+        ("type", "str", "manual", "manual | machine | walk | wait"),
+        ("value_add", "str", "VA", "VA | NVA-required | waste"),
+        ("predecessors", "str", "", "Elements that must be done first, comma separated (line balancing)"),
+        ("smed", "str", "", "Setup elements: internal (machine stopped) | external (while it runs)"),
+        ("key_point", "str", "", "Key quality or safety point (standard work sheet)"),
+        ("tools", "str", "", "Tools and materials (work instruction)"),
+        ("std_wip", "float", 0.0, "Standard work in process at this element (pieces)"),
+    ],
+    "time_studies": [
+        ("study_id", "str", "", "Kaizen: time study ID (e.g. TS-01)"),
+        ("product_family", "str", "", "Routing step studied: product family (blank for a work-centre setup)"),
+        ("seq", "int", 0, "Routing step studied: seq (0 = setup)"),
+        ("wc_id", "str", "", "Work centre"),
+        ("kind", "str", "run", "run | setup"),
+        ("item_id", "str", "", "Item studied (optional)"),
+        ("operator_id", "str", "", "Operator observed"),
+        ("observer", "str", "", "Person who timed the study"),
+        ("date", "date", None, "Study date"),
+        ("method", "str", "snapback", "snapback | continuous"),
+        ("units_observed", "float", 1.0, "Units made in one cycle (run studies; 1 for setups)"),
+        ("rating_pct", "float", 100.0, "Performance rating (100 = normal pace, 110 = faster)"),
+        ("allowance_pct", "float", 12.0, "Personal, fatigue and delay allowance (%)"),
+        ("status", "str", "Open", "Open | Submitted | Approved | Rejected"),
+        ("notes", "str", "", "Notes (e.g. method studied)"),
+    ],
+    "observations": [
+        ("study_id", "str", "", "Time study"),
+        ("element_id", "str", "", "Work element timed"),
+        ("cycle_no", "int", 1, "Cycle number"),
+        ("seconds", "float", 0.0, "Seconds for this element in this cycle"),
+        ("abnormal", "bool", False, "True to leave the cycle out (dropped part, machine fault...)"),
+        ("abnormal_reason", "str", "", "Why the cycle is abnormal"),
+    ],
+    "standards": [
+        ("standard_id", "str", "", "Kaizen: standard ID (e.g. STD-07)"),
+        ("product_family", "str", "", "Routing step: product family (blank with a setup = every step on the work centre)"),
+        ("seq", "int", 0, "Routing step: seq (0 = setup)"),
+        ("wc_id", "str", "", "Work centre"),
+        ("kind", "str", "run", "run (seconds per unit) | setup (seconds per changeover)"),
+        ("study_id", "str", "", "Time study it comes from (blank = taken from the routing)"),
+        ("version", "int", 1, "Version of the standard for this routing step"),
+        ("normal_time_sec", "float", 0.0, "Normal time (seconds per unit or per setup)"),
+        ("allowance_pct", "float", 12.0, "Allowance (%)"),
+        ("standard_time_sec", "float", 0.0, "Standard time (seconds per unit or per setup)"),
+        ("crew_size", "int", 1, "People working the step"),
+        ("status", "str", "Approved", "Draft | Proposed | Approved | Superseded | Rejected | Provisional"),
+        ("effective_date", "date", None, "Date the standard took effect"),
+        ("proposed_by", "str", "", "Person who submitted it"),
+        ("approved_by", "str", "", "Person who approved it"),
+        ("draft_id", "int", 0, "Planning workbench draft that carries it (0 = none)"),
+        ("note", "str", "", "Note"),
+    ],
+    "line_balance": [
+        ("line_id", "str", "", "Kaizen: line ID (one routing step with a crew, e.g. LN-BND)"),
+        ("product_family", "str", "", "Routing step: product family"),
+        ("seq", "int", 10, "Routing step: seq"),
+        ("wc_id", "str", "", "Work centre"),
+        ("available_min_shift", "float", 450.0, "Available working minutes per shift (after breaks)"),
+        ("demand_per_shift", "float", 0.0, "Customer demand per shift (units or cycles)"),
+        ("element_id", "str", "", "Work element"),
+        ("station", "int", 1, "Station (operator position) the element is assigned to"),
+        ("overridden", "bool", False, "True if the planner placed it by hand"),
+        ("version", "int", 1, "Balance version"),
+        ("approved_by", "str", "", "Person who approved this balance"),
+    ],
+    "labour_log": [
+        ("date", "date", None, "Kaizen: production date"),
+        ("shift", "str", "Day", "Shift"),
+        ("operator_id", "str", "", "Operator"),
+        ("wc_id", "str", "", "Work centre"),
+        ("product_family", "str", "", "Routing step worked: product family"),
+        ("seq", "int", 10, "Routing step worked: seq"),
+        ("good_units", "float", 0.0, "Good units credited to this operator (the crew's output divided by the crew)"),
+        ("hours_on_standard", "float", 0.0, "Hours on standard (measured) work"),
+        ("hours_paid", "float", 0.0, "Hours paid for the shift"),
+    ],
     "actions": [
         ("action_id", "str", "", "Action ID"),
         ("area", "str", "", "Planning area"),
@@ -408,6 +494,12 @@ class Dataset:
     sku_specs: pd.DataFrame = field(default_factory=lambda: empty_table("sku_specs"))
     changeover_matrix: pd.DataFrame = field(default_factory=lambda: empty_table("changeover_matrix"))
     job_log: pd.DataFrame = field(default_factory=lambda: empty_table("job_log"))
+    work_elements: pd.DataFrame = field(default_factory=lambda: empty_table("work_elements"))
+    time_studies: pd.DataFrame = field(default_factory=lambda: empty_table("time_studies"))
+    observations: pd.DataFrame = field(default_factory=lambda: empty_table("observations"))
+    standards: pd.DataFrame = field(default_factory=lambda: empty_table("standards"))
+    line_balance: pd.DataFrame = field(default_factory=lambda: empty_table("line_balance"))
+    labour_log: pd.DataFrame = field(default_factory=lambda: empty_table("labour_log"))
 
     def supplier_names(self) -> dict[str, str]:
         if self.suppliers.empty:

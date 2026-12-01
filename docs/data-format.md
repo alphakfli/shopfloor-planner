@@ -161,6 +161,7 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | `labour_hours_per_unit` | `float` | `1.0` | Direct operator hours per unit |
 | `max_parallel` | `int` | `1` | Max parallel machines one job can occupy at once on this step (>= 1) |
 | `transfer_batch_days` | `int` | `0` | Cure / dry / queue calendar lag days after step finishes |
+| `crew_size` | `int` | `0` | People on this step while it runs (0 = the work centre's min_operators_shift) |
 
 ## `capacity_calendar`
 
@@ -425,6 +426,109 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | `good_pcs` | `float` | `0.0` | Good pieces |
 | `waste_pcs` | `float` | `0.0` | Waste pieces |
 | `operator_id` | `str` | *(blank)* | Lead operator |
+
+## `work_elements`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `element_id` | `str` | *(blank)* | Kaizen: work element ID (e.g. EL-BND-01) |
+| `product_family` | `str` | *(blank)* | Routing step: product family (blank with a setup element = every step on the work centre) |
+| `seq` | `int` | `0` | Routing step: operation seq (0 = setup of the work centre) |
+| `wc_id` | `str` | *(blank)* | Work centre |
+| `item_id` | `str` | *(blank)* | Item the element was defined on (optional) |
+| `kind` | `str` | `run` | run (per unit or cycle) | setup (per changeover) |
+| `element_no` | `int` | `1` | Order of the element within the step |
+| `description` | `str` | *(blank)* | What the operator or machine does |
+| `type` | `str` | `manual` | manual | machine | walk | wait |
+| `value_add` | `str` | `VA` | VA | NVA-required | waste |
+| `predecessors` | `str` | *(blank)* | Elements that must be done first, comma separated (line balancing) |
+| `smed` | `str` | *(blank)* | Setup elements: internal (machine stopped) | external (while it runs) |
+| `key_point` | `str` | *(blank)* | Key quality or safety point (standard work sheet) |
+| `tools` | `str` | *(blank)* | Tools and materials (work instruction) |
+| `std_wip` | `float` | `0.0` | Standard work in process at this element (pieces) |
+
+## `time_studies`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `study_id` | `str` | *(blank)* | Kaizen: time study ID (e.g. TS-01) |
+| `product_family` | `str` | *(blank)* | Routing step studied: product family (blank for a work-centre setup) |
+| `seq` | `int` | `0` | Routing step studied: seq (0 = setup) |
+| `wc_id` | `str` | *(blank)* | Work centre |
+| `kind` | `str` | `run` | run | setup |
+| `item_id` | `str` | *(blank)* | Item studied (optional) |
+| `operator_id` | `str` | *(blank)* | Operator observed |
+| `observer` | `str` | *(blank)* | Person who timed the study |
+| `date` | `date` | *(blank)* | Study date |
+| `method` | `str` | `snapback` | snapback | continuous |
+| `units_observed` | `float` | `1.0` | Units made in one cycle (run studies; 1 for setups) |
+| `rating_pct` | `float` | `100.0` | Performance rating (100 = normal pace, 110 = faster) |
+| `allowance_pct` | `float` | `12.0` | Personal, fatigue and delay allowance (%) |
+| `status` | `str` | `Open` | Open | Submitted | Approved | Rejected |
+| `notes` | `str` | *(blank)* | Notes (e.g. method studied) |
+
+## `observations`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `study_id` | `str` | *(blank)* | Time study |
+| `element_id` | `str` | *(blank)* | Work element timed |
+| `cycle_no` | `int` | `1` | Cycle number |
+| `seconds` | `float` | `0.0` | Seconds for this element in this cycle |
+| `abnormal` | `bool` | `False` | True to leave the cycle out (dropped part, machine fault...) |
+| `abnormal_reason` | `str` | *(blank)* | Why the cycle is abnormal |
+
+## `standards`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `standard_id` | `str` | *(blank)* | Kaizen: standard ID (e.g. STD-07) |
+| `product_family` | `str` | *(blank)* | Routing step: product family (blank with a setup = every step on the work centre) |
+| `seq` | `int` | `0` | Routing step: seq (0 = setup) |
+| `wc_id` | `str` | *(blank)* | Work centre |
+| `kind` | `str` | `run` | run (seconds per unit) | setup (seconds per changeover) |
+| `study_id` | `str` | *(blank)* | Time study it comes from (blank = taken from the routing) |
+| `version` | `int` | `1` | Version of the standard for this routing step |
+| `normal_time_sec` | `float` | `0.0` | Normal time (seconds per unit or per setup) |
+| `allowance_pct` | `float` | `12.0` | Allowance (%) |
+| `standard_time_sec` | `float` | `0.0` | Standard time (seconds per unit or per setup) |
+| `crew_size` | `int` | `1` | People working the step |
+| `status` | `str` | `Approved` | Draft | Proposed | Approved | Superseded | Rejected | Provisional |
+| `effective_date` | `date` | *(blank)* | Date the standard took effect |
+| `proposed_by` | `str` | *(blank)* | Person who submitted it |
+| `approved_by` | `str` | *(blank)* | Person who approved it |
+| `draft_id` | `int` | `0` | Planning workbench draft that carries it (0 = none) |
+| `note` | `str` | *(blank)* | Note |
+
+## `line_balance`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `line_id` | `str` | *(blank)* | Kaizen: line ID (one routing step with a crew, e.g. LN-BND) |
+| `product_family` | `str` | *(blank)* | Routing step: product family |
+| `seq` | `int` | `10` | Routing step: seq |
+| `wc_id` | `str` | *(blank)* | Work centre |
+| `available_min_shift` | `float` | `450.0` | Available working minutes per shift (after breaks) |
+| `demand_per_shift` | `float` | `0.0` | Customer demand per shift (units or cycles) |
+| `element_id` | `str` | *(blank)* | Work element |
+| `station` | `int` | `1` | Station (operator position) the element is assigned to |
+| `overridden` | `bool` | `False` | True if the planner placed it by hand |
+| `version` | `int` | `1` | Balance version |
+| `approved_by` | `str` | *(blank)* | Person who approved this balance |
+
+## `labour_log`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `date` | `date` | *(blank)* | Kaizen: production date |
+| `shift` | `str` | `Day` | Shift |
+| `operator_id` | `str` | *(blank)* | Operator |
+| `wc_id` | `str` | *(blank)* | Work centre |
+| `product_family` | `str` | *(blank)* | Routing step worked: product family |
+| `seq` | `int` | `10` | Routing step worked: seq |
+| `good_units` | `float` | `0.0` | Good units credited to this operator (the crew's output divided by the crew) |
+| `hours_on_standard` | `float` | `0.0` | Hours on standard (measured) work |
+| `hours_paid` | `float` | `0.0` | Hours paid for the shift |
 
 ## `actions`
 

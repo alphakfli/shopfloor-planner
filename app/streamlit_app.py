@@ -23,6 +23,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import changeover_tab  # noqa: E402  sequencing levers and alternate machines
+import kaizen_tab  # noqa: E402  kaizen and standard work
 import order_promise_tab  # noqa: E402  order promise tab
 import plant_panel  # noqa: E402  plant KPIs and crew coverage
 import ui_common as ui  # noqa: E402  shared look with FlowLine
@@ -442,6 +443,7 @@ tabs = st.tabs(
         "Shop floor (SQDCC)",
         "Workforce & ERP",
         "Alerts & actions",
+        "Kaizen & standard work",
         "Fix data",
         "Data & exports",
     ]
@@ -1012,9 +1014,16 @@ with tabs[11]:
         st.rerun()
 
 # ==============================================================================
-# TAB 9: FIX DATA (correct the uploaded tables in the app)
+# KAIZEN & STANDARD WORK (time study, line balance, labour standards)
 # ==============================================================================
 with tabs[12]:
+    kaizen_tab.render(data=data, scen=scen, store=store, dkey=dkey, frozen_ops=frozen_ops_df, lock_fz=lock_fz,
+                      active=active_actions)
+
+# ==============================================================================
+# TAB 9: FIX DATA (correct the uploaded tables in the app)
+# ==============================================================================
+with tabs[13]:
     st.subheader("Fix the uploaded data")
     st.caption(
         "Pick a table, correct cells, add rows (last line) or delete rows (tick the row, then the bin), then **Apply**. "
@@ -1105,7 +1114,7 @@ with tabs[12]:
 # ==============================================================================
 # TAB 10: DATA & EXPORTS
 # ==============================================================================
-with tabs[13]:
+with tabs[14]:
     st.subheader("Exports")
     e1, e2, e3, e4, e5 = st.columns(5)
     e1.download_button(
