@@ -1,5 +1,27 @@
 # Changelog
 
+## [Unreleased] - Second sample company: Cedarline Box Co. (corrugated sheet plant)
+
+### Added
+- Sidebar switch between two sample companies; the new one is a fictional corrugated sheet plant (7 work centres,
+  300 SKUs, 40 customers, about 1,700 order lines, job log, downtime, quality, crews). See `docs/sheet-plant-sample.md`.
+- Changeover matrix (`shopfloor.changeover`): setup minutes = the sum of the elements that change between jobs.
+- **Changeovers** tab (`shopfloor.sequencing`, `app/changeover_tab.py`): sequencing levers per machine-week (colour
+  campaign, size wheel, flute and wall blocks, shared dies, combined, combined within each due day) simulated with the
+  matrix, with a due-date guard and trade-off view; moving jobs to an alternate machine vs paying for overtime.
+- Planning workbench change *Move an operation to another work centre* (checks print stations and blank size).
+- Plant KPIs panel in Shop floor (SQDCC) (`shopfloor.plant_kpis`): OTIF, lead time, setup per machine, uptime, waste,
+  labour productivity, overtime, weekly trends, downtime by week and cause.
+- Workforce & ERP: setup-qualified operators per shift and machine, with gaps flagged.
+- Tables `sku_specs`, `changeover_matrix`, `job_log`; columns `order_lines.shipped_qty`, `work_centers.max_colours`,
+  `work_centers.max_blank_in`.
+
+### Changed
+- Scheduler: routing steps, MRP rows and work-centre rows are looked up once per run instead of per order (same
+  results; a 230-order plan runs in about 2 s instead of 44 s).
+- Exports (Excel, PDFs, workbook) are built when their download button is clicked.
+- The Gantt shows the first 60 orders by start (with a slider) when the plan has more.
+
 ## [Unreleased] - Order Promise
 
 ### Added (step B)

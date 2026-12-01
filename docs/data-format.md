@@ -145,6 +145,8 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | `subcontract_lead_days` | `int` | `4` | Calendar days for outside vendor turnaround + transit |
 | `subcontract_max_hrs_week` | `float` | `24.0` | Maximum hours per week external vendor can accept |
 | `min_operators_shift` | `int` | `2` | Minimum qualified operators needed per active shift |
+| `max_colours` | `int` | `0` | Print stations (0 = not a printing machine / no check) |
+| `max_blank_in` | `float` | `0.0` | Longest blank the machine takes, inches (0 = no check) |
 
 ## `routings`
 
@@ -339,6 +341,7 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | `work_order_id` | `str` | *(blank)* | Work order in orders made for this line (blank for lines filled from stock) |
 | `line_status` | `str` | `Entered` | Entered | Validated | Promised | Confirmed | Released | In production | Completed | Shipped | Closed | On hold | Cancelled |
 | `shipped_date` | `date` | *(blank)* | Actual ship date (blank until shipped) |
+| `shipped_qty` | `float` | `0.0` | Quantity shipped (0 = not recorded; in full when it reaches qty) |
 | `notes` | `str` | *(blank)* | Line note (e.g. split shipment of line 1) |
 
 ## `promise_log`
@@ -377,6 +380,51 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | `actual_hours` | `float` | `0.0` | Actual hours booked on all operations |
 | `material_issued` | `float` | `0.0` | Material issued to the work order at standard cost |
 | `notes` | `str` | *(blank)* | Close-out note |
+
+## `sku_specs`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `item_id` | `str` | *(blank)* | Packaging plant: finished SKU in items |
+| `customer_id` | `str` | *(blank)* | Customer the SKU is made for |
+| `style` | `str` | *(blank)* | RSC | HSC | Die-cut tray | Die-cut mailer | Display | Partition set |
+| `flute` | `str` | *(blank)* | B | C | E | BC (double wall) |
+| `wall` | `str` | `Single` | Single | Double |
+| `board_grade` | `str` | *(blank)* | Board grade (e.g. 32 ECT, 48 ECT DW) |
+| `liner` | `str` | `Kraft` | Kraft | White |
+| `colours` | `int` | `0` | Number of print colours (0 = unprinted) |
+| `inks` | `str` | *(blank)* | Inks, comma separated, light to dark |
+| `die_id` | `str` | *(blank)* | Die (tooling item) for die-cut SKUs |
+| `plate_id` | `str` | *(blank)* | Print plate set (tooling item) for printed SKUs |
+| `length_in` | `float` | `0.0` | Box length (in) |
+| `width_in` | `float` | `0.0` | Box width (in) |
+| `depth_in` | `float` | `0.0` | Box depth (in) |
+| `ups` | `int` | `1` | Pieces cut from one sheet |
+
+## `changeover_matrix`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `wc_id` | `str` | *(blank)* | Work centre |
+| `element` | `str` | *(blank)* | same_sku | size | flute | wall | plate_per_station | ink_light_to_dark | ink_dark_to_light | die | new_tooling |
+| `minutes` | `float` | `0.0` | Minutes this change element adds to a setup on this work centre |
+
+## `job_log`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `job_id` | `str` | *(blank)* | Production record (one run of a work order on a work centre) |
+| `work_order_id` | `str` | *(blank)* | Work order |
+| `item_id` | `str` | *(blank)* | SKU run |
+| `wc_id` | `str` | *(blank)* | Work centre |
+| `start` | `str` | *(blank)* | Start (YYYY-MM-DD HH:MM) |
+| `end` | `str` | *(blank)* | End (YYYY-MM-DD HH:MM) |
+| `shift` | `str` | `Day` | Shift |
+| `setup_min` | `float` | `0.0` | Setup minutes |
+| `run_min` | `float` | `0.0` | Run minutes |
+| `good_pcs` | `float` | `0.0` | Good pieces |
+| `waste_pcs` | `float` | `0.0` | Waste pieces |
+| `operator_id` | `str` | *(blank)* | Lead operator |
 
 ## `actions`
 

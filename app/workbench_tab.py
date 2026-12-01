@@ -230,6 +230,14 @@ def render(*, data, scen: Scenario, res, store, dkey: str, frozen_ops, lock_fz: 
             p["date_to"] = f[2].date_input("To", value=s.as_of_date + timedelta(days=4), key="wb_ot_to").isoformat()
             p["hours_per_day"] = float(f[3].number_input("Hours a day", min_value=0.5, value=4.0, step=0.5, key="wb_ot_h"))
             p["weekdays_only"] = st.checkbox("Weekdays only", value=True, key="wb_ot_wd")
+        if kind == "move_wc":
+            p["order_id"] = f[0].selectbox("Order", open_ids, key="wb_mv_ord")
+            fam = draft_data.orders.set_index("order_id")["product_family"].get(p["order_id"])
+            src_wcs = list(draft_data.routings.loc[draft_data.routings["product_family"] == fam, "wc_id"])
+            p["from_wc"] = f[1].selectbox("From", src_wcs, key="wb_mv_from") if src_wcs else ""
+            dep = data.work_centers.set_index("wc_id")["department"]
+            alts = [w for w in data.work_centers["wc_id"] if w != p["from_wc"] and dep.get(w) == dep.get(p["from_wc"])]
+            p["to_wc"] = f[2].selectbox("To", alts or [""], key="wb_mv_to")
         if kind == "downtime":
             p["wc_id"] = f[0].selectbox("Work centre", list(data.work_centers["wc_id"]), key="wb_dt_wc")
             p["date_from"] = f[1].date_input("From", value=s.as_of_date + timedelta(days=1), key="wb_dt_from").isoformat()

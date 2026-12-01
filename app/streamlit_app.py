@@ -22,7 +22,9 @@ import plotly.graph_objects as go
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import changeover_tab  # noqa: E402  sequencing levers and alternate machines
 import order_promise_tab  # noqa: E402  order promise tab
+import plant_panel  # noqa: E402  plant KPIs and crew coverage
 import ui_common as ui  # noqa: E402  shared look with FlowLine
 import workbench_tab  # noqa: E402  planning workbench tab
 
@@ -31,6 +33,7 @@ from shopfloor.engine import Scenario, fmt_money, run
 from shopfloor.exchange import production_schedule_csv
 from shopfloor.io import apply_fixes, fixable_tables, load_files, load_path, table_frame, template_bytes, workbook_bytes
 from shopfloor.models import COMPLETED_STATUS, OVERTIME_TRIGGERS, normalize
+from shopfloor.plant_kpis import has_plant_data
 from shopfloor.reports import (
     dispatch_list_pdf,
     excel_report,
@@ -39,12 +42,21 @@ from shopfloor.reports import (
     tier_board_pdf,
 )
 from shopfloor.sample import build_sample
+from shopfloor.sample_boxplant import build_box_sample
 from shopfloor.scheduler import DISPATCH_RULES
 
 st.set_page_config(page_title="ShopFloor Planner — MTO APS & Shop Floor", page_icon="🏭", layout="wide")
 
 _DF_KW = {"width": "stretch"} if "width" in inspect.signature(st.dataframe).parameters else {"use_container_width": True}
 _PL_KW = {"width": "stretch"} if "width" in inspect.signature(st.plotly_chart).parameters else {"use_container_width": True}
+# Exports are built when the button is clicked (newer Streamlit), not on every rerun
+_DL_LAZY = "callable" in (st.download_button.__doc__ or "")
+
+
+def _dl(fn):
+    return fn if _DL_LAZY else fn()
+
+
 _BT_KW = {"width": "stretch"} if "width" in inspect.signature(st.download_button).parameters else {"use_container_width": True}
 
 # ---------------- Optional Password Authentication Gate ----------------
@@ -93,9 +105,15 @@ def _get_store() -> PlanStore:
     return PlanStore(db_env if db_env else None)
 
 
+SAMPLES = {
+    "Northstar Custom Signs & Graphics (sign shop)": build_sample,
+    "Cedarline Box Co. (corrugated sheet plant)": build_box_sample,
+}
+
+
 @st.cache_data(show_spinner=False)
-def _get_sample():
-    return build_sample()
+def _get_sample(which: str = next(iter(SAMPLES))):
+    return SAMPLES[which]()
 
 
 @st.cache_data(show_spinner=False)
@@ -159,12 +177,20 @@ with st.sidebar:
     issues = []
 
     if src_mode == "Sample company":
-        data = _get_sample()
-        st.caption(
-            "**Northstar Custom Signs & Graphics** (fictional MTO plant): "
-            "16 active orders, routed sub-assemblies, per-day calendar, 8 work centres, 28 operators, "
-            "20 customers and a season of sales orders (about 600 lines)."
-        )
+        which = st.selectbox("Sample company", list(SAMPLES), key="sf_sample", label_visibility="collapsed")
+        data = _get_sample(which)
+        if which.startswith("Northstar"):
+            st.caption(
+                "**Northstar Custom Signs & Graphics** (fictional MTO plant): "
+                "16 active orders, routed sub-assemblies, per-day calendar, 8 work centres, 28 operators, "
+                "20 customers and a season of sales orders (about 600 lines)."
+            )
+        else:
+            st.caption(
+                "**Cedarline Box Co.** (fictional corrugated sheet plant): high-mix short runs on 7 work centres, two shifts, "
+                "24 operators, 300 SKUs for 40 customers, sheets from a board mill, dies and plates as tooling, 12 weeks of "
+                "history and about 260 open work orders."
+            )
     elif src_mode.startswith("ERP Drop"):
         xlsx_f = sorted(_DROP_DIR.glob("*.xlsx"))
         data, issues = load_path(xlsx_f[0] if xlsx_f else _DROP_DIR)
@@ -183,7 +209,7 @@ with st.sidebar:
 
     # Fixes made in the Fix data tab sit on top of the loaded source for this session (until the source changes)
     if src_mode == "Sample company":
-        src_key = "sample"
+        src_key = "sample:" + which
     elif src_mode.startswith("ERP Drop"):
         src_key = "drop:" + "|".join(f"{f.name}:{f.stat().st_mtime_ns}" for f in sorted(_DROP_DIR.glob("*.*")))
     else:
@@ -411,6 +437,7 @@ tabs = st.tabs(
         "Dispatch list",
         "Plan versions",
         "Levelling & trade-offs",
+        "Changeovers",
         "Material & sub-assemblies",
         "Shop floor (SQDCC)",
         "Workforce & ERP",
@@ -533,6 +560,11 @@ with tabs[3]:
         ops_df = ops_df[ops_df["product_family"].isin(fam_filter)]
         ords_disp = ords_disp[ords_disp["product_family"].isin(fam_filter)]
 
+    n_ord = ops_df["order_id"].nunique()
+    if g_mode == "Order" and n_ord > 60:   # a large plan: show the orders that start first (a 260-row Gantt is unreadable)
+        keep_n = st.slider("Orders shown (earliest start first)", 20, int(n_ord), 60, 10, key="sf_gantt_n")
+        keep_ids = ops_df.groupby("order_id")["start_date"].min().sort_values().index[:keep_n]
+        ops_df = ops_df[ops_df["order_id"].isin(keep_ids)]
     if not ops_df.empty:
         if g_mode == "Order":
             fig_g = px.timeline(
@@ -607,7 +639,7 @@ with tabs[4]:
     dl_days = dl_c3.slider("Dispatch window (days)", 3, 21, 10)
     dl_c4.download_button(
         "Dispatch sheets (PDF)",
-        dispatch_list_pdf(res),
+        _dl(lambda: dispatch_list_pdf(res)),
         "shopfloor_dispatch_sheets.pdf",
         mime="application/pdf",
         key="dl_dispatch_tab",
@@ -766,6 +798,12 @@ with tabs[6]:
 # TAB 5: BOM, MRP & SUB-ASSEMBLIES
 # ==============================================================================
 with tabs[7]:
+    changeover_tab.render(data=data, scen=scen, active=active_actions, frozen_ops=frozen_ops_df, lock_fz=lock_fz, cur=cur)
+
+# ==============================================================================
+# MATERIAL & SUB-ASSEMBLIES
+# ==============================================================================
+with tabs[8]:
     st.subheader("Clear to build, sub-assemblies and supplier POs")
     b_top1, b_top2 = st.columns([1.0, 2.2])
     open_ids = [r.order_id for r in res.mrp.order_readiness.itertuples() if r.status not in (COMPLETED_STATUS, "In progress")]
@@ -816,7 +854,7 @@ with tabs[7]:
 # ==============================================================================
 # TAB 6: DAILY SHOP FLOOR & SQDCC
 # ==============================================================================
-with tabs[8]:
+with tabs[9]:
     ops = res.shop_ops
     st.subheader(f"SQDCC board — {ops.today:%A %d %b %Y} ({s.shop_now_hour:.0f}:00)")
     sq_cols = st.columns(5)
@@ -831,6 +869,9 @@ with tabs[8]:
             f"</div>",
             unsafe_allow_html=True,
         )
+
+    if has_plant_data(data):
+        plant_panel.render_plant_kpis(data)
 
     st.write("")
     st.markdown("#### Today's Shift Execution by Work Centre")
@@ -884,7 +925,8 @@ with tabs[8]:
 # ==============================================================================
 # TAB 7: WORKFORCE, CROSS-TRAINING & ERP HYGIENE
 # ==============================================================================
-with tabs[9]:
+with tabs[10]:
+    plant_panel.render_crew_coverage(data)
     w_left, w_right = st.columns([1.0, 1.15])
     with w_left:
         st.subheader("Shift staffing vs minimum")
@@ -917,7 +959,7 @@ with tabs[9]:
 # ==============================================================================
 # TAB 8: ALERTS & ACTION LOG
 # ==============================================================================
-with tabs[10]:
+with tabs[11]:
     st.subheader("Alerts")
     f1, f2, f3 = st.columns([1.0, 1.2, 1.2])
     sev_f = f1.multiselect("Severity", ["Critical", "Warning", "Info"], default=["Critical", "Warning", "Info"])
@@ -972,7 +1014,7 @@ with tabs[10]:
 # ==============================================================================
 # TAB 9: FIX DATA (correct the uploaded tables in the app)
 # ==============================================================================
-with tabs[11]:
+with tabs[12]:
     st.subheader("Fix the uploaded data")
     st.caption(
         "Pick a table, correct cells, add rows (last line) or delete rows (tick the row, then the bin), then **Apply**. "
@@ -1051,7 +1093,7 @@ with tabs[11]:
         st.rerun()
     b4.download_button(
         "Download corrected workbook",
-        workbook_bytes(data),
+        _dl(lambda: workbook_bytes(data)),
         "shopfloor_input_corrected.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         key="dl_fixed_wb",
@@ -1063,40 +1105,40 @@ with tabs[11]:
 # ==============================================================================
 # TAB 10: DATA & EXPORTS
 # ==============================================================================
-with tabs[12]:
+with tabs[13]:
     st.subheader("Exports")
     e1, e2, e3, e4, e5 = st.columns(5)
     e1.download_button(
         "Excel report",
-        excel_report(res),
+        _dl(lambda: excel_report(res)),
         "shopfloor_schedule_report.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         **_BT_KW,
     )
     e2.download_button(
         "Schedule pack (PDF)",
-        pdf_schedule_pack(res),
+        _dl(lambda: pdf_schedule_pack(res)),
         "shopfloor_schedule_pack.pdf",
         mime="application/pdf",
         **_BT_KW,
     )
     e3.download_button(
         "Dispatch sheets (PDF)",
-        dispatch_list_pdf(res),
+        _dl(lambda: dispatch_list_pdf(res)),
         "shopfloor_dispatch_sheets.pdf",
         mime="application/pdf",
         **_BT_KW,
     )
     e4.download_button(
         "Tier 2 board (PDF)",
-        tier_board_pdf(res),
+        _dl(lambda: tier_board_pdf(res)),
         "shopfloor_tier2_sqdcc.pdf",
         mime="application/pdf",
         **_BT_KW,
     )
     e5.download_button(
         "Power Query workbook",
-        powerquery_workbook(res),
+        _dl(lambda: powerquery_workbook(res)),
         "shopfloor_powerquery_tables.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         **_BT_KW,
@@ -1105,7 +1147,7 @@ with tabs[12]:
     d1, d2, d3, d4 = st.columns(4)
     d1.download_button(
         "Input data workbook",
-        workbook_bytes(data),
+        _dl(lambda: workbook_bytes(data)),
         "shopfloor_input_data.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         **_BT_KW,

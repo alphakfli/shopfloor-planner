@@ -521,16 +521,17 @@ def _confirmations(d, t, store, dkey) -> None:
     c[2].metric("Lines confirmed", int(ol["line_status"].isin(CONFIRMED_STATUSES).sum()))
     st.caption("The app drafts the confirmation (PDF and email text); you send it from your own mail, then mark it sent. "
                "Sent lines move to Confirmed and keep their date until re-promised.")
+    name_of = dict(zip(d.customers["customer_id"], d.customers["name"], strict=False))
     if len(q):
         q2 = q.copy()
-        q2["name"] = [customer_row(d, x)["name"] for x in q2["customer_id"]]
+        q2["name"] = q2["customer_id"].map(name_of).fillna(q2["customer_id"])
         _table(q2[["order_id", "name", "po_number", "kind", "lines", "reasons"]].rename(
             columns={"kind": "Needs", "lines": "Lines", "reasons": "Re-promise reasons"}))
     to_send = set(q["order_id"])
     ids = q["order_id"].tolist() + sorted(set(so["order_id"]) - to_send)
     cust_of = so.set_index("order_id")["customer_id"]
     oid = st.selectbox("Order", ids, key="op_cf_pick",
-                       format_func=lambda x: f"{x} · {customer_row(d, cust_of.get(x, ''))['name']}" + ("  (to send)" if x in to_send else ""))
+                       format_func=lambda x: f"{x} · {name_of.get(cust_of.get(x, ''), '')}" + ("  (to send)" if x in to_send else ""))
     header, _ = order_frames(so, ol, oid)
     row = q[q["order_id"] == oid]
     revised = bool(len(row) and row["kind"].iloc[0] == "Revised confirmation")
