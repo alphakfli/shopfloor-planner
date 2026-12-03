@@ -604,6 +604,66 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | `standard_id` | `str` | *(blank)* | Standard the revision is based on |
 | `study_id` | `str` | *(blank)* | Time study the element times come from |
 
+## `cost_rates`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `rate_id` | `str` | *(blank)* | Plant P&L: unique rate ID |
+| `rate_type` | `str` | *(blank)* | material ($/unit) | std_hours (h/unit) | labour ($/h) | overtime ($/h) | machine_overhead ($/h) | scrap_allowance (% of material) |
+| `item_id` | `str` | *(blank)* | Item the rate is for (material); blank = the whole product family |
+| `product_family` | `str` | *(blank)* | Product family (material, std_hours); blank = all |
+| `wc_id` | `str` | *(blank)* | Work centre (std_hours, machine_overhead, scrap_allowance); blank = all |
+| `rate` | `float` | `0.0` | Standard rate in the unit of its type |
+| `effective_date` | `date` | *(blank)* | First day the rate applies (the latest effective rate is used) |
+| `notes` | `str` | *(blank)* | Source or comment |
+
+## `selling_prices`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `item_id` | `str` | *(blank)* | Plant P&L: finished item in items |
+| `customer_id` | `str` | *(blank)* | Customer the price is for; blank = list price for every customer |
+| `price` | `float` | `0.0` | Selling price per unit |
+| `effective_date` | `date` | *(blank)* | First day the price applies |
+
+## `budget`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `version` | `str` | *(blank)* | Plant P&L: budget version label (versions are kept; the last one listed is in force) |
+| `month` | `date` | *(blank)* | First day of the budget month |
+| `cost_line` | `str` | *(blank)* | volume_units | revenue | material | direct_labour | overtime_premium | maintenance | utilities | indirect_labour | other_overhead |
+| `amount` | `float` | `0.0` | Budget amount (units for volume_units, money for the rest) |
+| `behaviour` | `str` | *(blank)* | variable (flexes with volume) | fixed; blank = the line's usual behaviour |
+| `notes` | `str` | *(blank)* | Assumption behind the figure |
+
+## `actual_costs`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `month` | `date` | *(blank)* | Plant P&L: first day of the month (month-end close) |
+| `cost_line` | `str` | *(blank)* | Money lines (revenue, material, labour_cost, overtime_premium, maintenance, utilities, indirect_labour, other_overhead) or drivers (volume_units, labour_hours, earned_hours, overtime_hours, scrap_value, scrap_units, downtime_min) |
+| `wc_id` | `str` | *(blank)* | Work centre (labour, overtime, scrap and downtime lines); blank = plant |
+| `product_family` | `str` | *(blank)* | Product family (volume_units, revenue); blank = all |
+| `shift` | `str` | *(blank)* | Shift (labour lines); blank = all |
+| `amount` | `float` | `0.0` | Actual amount for the month |
+| `notes` | `str` | *(blank)* | Source or comment |
+
+## `savings_log`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `savings_id` | `str` | *(blank)* | Plant P&L: unique improvement ID |
+| `source_type` | `str` | `Kaizen event` | Kaizen event | Countermeasure | Lever |
+| `source_id` | `str` | *(blank)* | Kaizen event_id, countermeasure cm_id or lever name |
+| `description` | `str` | *(blank)* | What changed |
+| `cost_line` | `str` | `direct_labour` | P&L line the saving lands on (direct_labour, material, overtime_premium, maintenance, ...) |
+| `wc_id` | `str` | *(blank)* | Work centre; blank = plant |
+| `monthly_saving` | `float` | `0.0` | Expected saving per month |
+| `start_month` | `date` | *(blank)* | First month the saving counts |
+| `verified` | `bool` | `False` | True once the saving is seen in the month-end figures |
+| `notes` | `str` | *(blank)* | How it was measured |
+
 ## `actions`
 
 | Column | Type | Default | Description |

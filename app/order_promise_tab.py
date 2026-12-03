@@ -1,4 +1,4 @@
-"""Order Promise tab: Order intake, Promise desk and Order book.
+"""Order Promise pages: Enter orders, Promise an order, Order book, Confirmations, Close-out and Delivery KPIs.
 
 The order tables (sales_orders, order_lines, promise_log, order_events) start from the loaded data and are then kept in
 SQLite per company, like actions and overrides. Accepting a promise that needs capacity proposes a Planning workbench
@@ -96,7 +96,11 @@ def _validated_status(issues: pd.DataFrame) -> str:
     return "Entered" if (issues["severity"] == "error").any() else "Validated"
 
 
-def render(*, data, scen, res, store, dkey: str, frozen_ops, lock_fz: bool, active: list[dict], cur: str) -> None:
+SECTIONS = ("intake", "promise", "book", "confirm", "closeout", "kpis")
+
+
+def _load(data, store, dkey: str):
+    """The order tables kept in SQLite, with bookings synced to the workbench drafts' status."""
     t = {n: store.load_table(dkey, n, fallback=getattr(data, n)) for n in TABLES}
     drafts = store.list_drafts(dkey)
     draft_status = dict(zip(drafts["draft_id"].astype(int), drafts["status"], strict=False)) if len(drafts) else {}
@@ -105,27 +109,51 @@ def render(*, data, scen, res, store, dkey: str, frozen_ops, lock_fz: bool, acti
         t["order_lines"], t["order_events"] = ol, ev
         _save(store, dkey, order_lines=ol, order_events=ev)
     d = replace(data, sales_orders=t["sales_orders"], order_lines=t["order_lines"])
+    return t, d, draft_status
+
+
+def home_summary(*, data, res, store, dkey: str) -> dict:
+    """Headline numbers for the Home card: on time to promise (last 4 weeks, and the last two ship weeks) and lines at risk."""
+    if data.customers.empty:
+        return {}
+    t, d, draft_status = _load(data, store, dkey)
+    start, end = kpi_window(d.settings.as_of_date, 4)
+    k = delivery_kpis(d, t["sales_orders"], t["order_lines"], t["promise_log"], t["order_events"], d.wo_actuals, start, end)
+    book = order_book(d, t["sales_orders"], t["order_lines"], res.schedule.orders, t["promise_log"], draft_status)
+    wk = k.weekly.dropna(subset=["otd_promise"]) if len(k.weekly) else k.weekly
+    return dict(otd_promise=k.otd_promise, target=KPI_TARGETS["otd_promise"], weekly=wk[["week", "otd_promise"]] if len(wk) else wk,
+                last_week=float(wk["otd_promise"].iloc[-1]) if len(wk) else None,
+                prev_week=float(wk["otd_promise"].iloc[-2]) if len(wk) > 1 else None,
+                at_risk=int(book["at_risk"].sum()) if len(book) else 0,
+                at_risk_confirmed=int((book["at_risk"] & book["status"].isin(CONFIRMED_STATUSES)).sum()) if len(book) else 0,
+                to_confirm=int(len(confirmation_queue(t["sales_orders"], t["order_lines"], t["promise_log"], t["order_events"]))),
+                awaiting=int((book["booking"] == "Awaiting approval").sum()) if len(book) else 0)
+
+
+def render(*, data, scen, res, store, dkey: str, frozen_ops, lock_fz: bool, active: list[dict], cur: str,
+           section: str = "intake") -> None:
+    """One Order Promise page: ``section`` is one of SECTIONS (each is its own page in the navigation)."""
+    t, d, draft_status = _load(data, store, dkey)
     fz = frozen_ops if lock_fz else None
 
     if d.customers.empty:
         st.info("This data has no customers table, so Order Promise has nothing to work with. Add the sheets customers, "
                 "sales_orders and order_lines (see the blank template), or switch to the Sample company.")
         return
-    st.caption("Take an order, check it, promise a date the plan can keep, and follow it to shipment. Promises that need "
-               "capacity are booked as a Planning workbench draft: they join the plan when someone else approves them.")
-    s1, s2, s3, s4, s5, s6 = st.tabs(["Order intake", "Promise desk", "Order book", "Confirmations", "Close-out", "Delivery KPIs"])
-    with s1:
+    if section == "intake":
         _intake(d, t, store, dkey)
-    with s2:
+    elif section == "promise":
         _promise_desk(d, t, store, dkey, scen, res, fz, active, cur)
-    with s3:
+    elif section == "book":
         _order_book(d, t, store, dkey, res, draft_status, data)
-    with s4:
+    elif section == "confirm":
         _confirmations(d, t, store, dkey)
-    with s5:
+    elif section == "closeout":
         _closeout(d, t, store, dkey)
-    with s6:
+    elif section == "kpis":
         _kpis(d, t, cur)
+    else:
+        raise ValueError(f"unknown Order Promise section {section!r}")
 
 
 # --------------------------------------------------------------------------- Order intake

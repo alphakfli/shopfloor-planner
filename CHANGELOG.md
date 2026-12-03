@@ -1,5 +1,71 @@
 # Changelog
 
+## [Unreleased] - Plant P&L & Budget (redesign step 2)
+
+### Changed (look and feel)
+- Data source, plant, shift, date range and scenario moved from the sidebar to one slim bar at the top of every page;
+  the sidebar now holds only the navigation.
+- Each group has its own muted colour (navy, slate, teal, steel, sage, grey-violet, bronze): sidebar headings and page buttons, the breadcrumb chip and the Home card stripe. The
+  current page is filled in its group colour.
+- Everything clickable looks like a button: page links, alert links (red for critical, amber for warnings), buttons,
+  expanders and tabs.
+- Home: **Plan at a glance** moved above the seven areas, each number tinted green, amber or red; each card has a small
+  trend chart above its alerts; the eighth slot lists the top alert of each group.
+- The **Money** group is now called **P&L**.
+
+### Added
+- **7 P&L** group (`app/money_tab.py`, `shopfloor.plant_pnl`): **Plant P&L** (actual vs flexed vs original budget,
+  12-month margin trend, a one-line summary), **Variance analysis** (waterfall from budget margin to actual margin; click
+  a bar to split it by work centre, shift or item family and open the page that explains it), **Cost per unit**
+  (conversion and total cost per unit by family and work centre, top 10 items by cost increase), **Budget setup**
+  (versions, fixed/variable, volume what-if with overtime above crew capacity, rates, prices, CSV import) and
+  **Improvement savings** (verified and projected savings by source and cost line, share of favourable variance
+  explained). See `docs/plant-pnl.md`.
+- Variances: sales volume, selling price, product mix, material price and usage, labour rate and efficiency,
+  overtime, fixed (and variable) overhead spending; they add up exactly to actual margin - budget margin.
+- Actual quantities from the app's data (order lines, labour log, shift log, job log) for months the logs cover;
+  `actual_costs` for the month-end close and earlier months.
+- Tables `cost_rates`, `selling_prices`, `budget`, `actual_costs`, `savings_log`; 12 closed months and a 24-month
+  budget of fictional figures for both sample companies (`shopfloor.sample_pnl`), with planted variances tied to
+  FFG-2 feed jams, the SFG-1 glue lot, the FFG-1 colour campaign and the sign shop's 5S event.
+- Exports: one-page P&L summary (PDF) and the variance table (Excel) (`shopfloor.reports.pnl`).
+- Home Money card: margin vs budget, the two worst variances (opening Variance analysis on them) and a budget vs crew
+  capacity warning.
+- `tests/test_plant_pnl.py`: flexed budget by hand, variances add up every month, drill-downs add up, the three demo
+  scenarios, what-if, app-data fallback, exports. App tests: Home Money alert → Variance analysis → Labour standards
+  on FFG-2; the what-if creates a version.
+
+### Changed
+- App tests use their own temporary state database.
+
+## [Unreleased] - Navigation by objective (redesign step 1)
+
+### Added
+- Pages grouped by the question a plant leader asks (`app/navigation.py`): Home, then **1 Orders & Promise**,
+  **2 Plan & Schedule**, **3 Release & Execute**, **4 Daily Performance**, **5 Improve**, **6 People**, **7 Money**,
+  and **Settings & Data** at the bottom. Each group is a collapsible heading in the sidebar (the current one open), at
+  most six pages each, with short verb-first page names and its own URL (for example `/order-book`).
+- **Home** (`app/home_page.py`): one card per group with the headline KPI, its trend, a green / amber / red status and up
+  to three open alerts; each alert opens the page that fixes it with the filter already set (for example "3 confirmed
+  lines at risk" opens the Order book with *At risk only* ticked). A dismissible "How this app is organized" panel.
+- Global filters at the top of the sidebar: sample company (or upload), shift and date range. Shift applies to the
+  dispatch lists, skills matrix, training plan and shift coverage; the date range to the schedule and dispatch lists.
+- A "Related" line at the bottom of every page linking to the two or three pages usually opened next.
+- **Release jobs** starts with a release-gate table by order (ready now, ready by release, blocked) with a filter.
+- **7 Money** placeholder page for Plant P&L & Budget (step 2), showing the money figures the plan already has.
+- `tests/test_app_pages.py`: every page renders for both sample companies, every old tab has a new page, Home links
+  open the right page with the filter set, and the levers persist across pages.
+
+### Changed
+- The scenario levers (presets, levelling, paid levers, supply what-if) moved from the sidebar to **Plan & Schedule ›
+  Levers & scenarios**, next to the trade-off frontier; they still re-plan every page, and the sidebar shows the
+  scenario in force with a link to change it.
+- The Overview, Levelling & trade-offs, Shop floor (SQDCC), Workforce & ERP and Alerts & actions tabs were split into
+  focused pages (see the `replaces` column of `navigation.PAGES` for where each tab went). The Order Promise and Kaizen
+  sub-tabs are now pages of their own; Close-out moved to Release & Execute.
+- Only the page on screen is drawn on each run (the old tabs all ran on every click), so the app responds faster.
+- No page logic changed.
+
 ## [Unreleased] - Second sample company: Cedarline Box Co. (corrugated sheet plant)
 
 ### Added

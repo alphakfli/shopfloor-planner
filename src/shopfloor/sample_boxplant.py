@@ -21,6 +21,7 @@ import pandas as pd
 from shopfloor.models import Dataset, Settings
 from shopfloor.sample_boxplant_orders import orders_and_history
 from shopfloor.sample_kaizen import add_kaizen
+from shopfloor.sample_pnl import add_pnl
 
 COMPANY = "Cedarline Box Co."
 BOARD_MILL = ("MILL-1", "Northgate Board Mills")
@@ -200,5 +201,5 @@ def build_box_sample() -> Dataset:  # noqa: C901 - one linear recipe
                                   lead_time_days=8 if kind == "Die" else 5, std_cost=1800.0 if kind == "Die" else 650.0,
                                   on_hand=1.0, primary_supplier_id="TOOL-1", expedite_fee=400.0, expedite_save_days=2))
 
-    return add_kaizen(orders_and_history(s, rng, suppliers, wcs, routings, calendar, customers, weight, items, specs, bom,
-                              dict(FAMILIES=FAMILIES, WORK_CENTRES=WORK_CENTRES, BOARD_MILL=BOARD_MILL)), "sheet")
+    return add_pnl(add_kaizen(orders_and_history(s, rng, suppliers, wcs, routings, calendar, customers, weight, items, specs, bom,
+                                         dict(FAMILIES=FAMILIES, WORK_CENTRES=WORK_CENTRES, BOARD_MILL=BOARD_MILL)), "sheet"), "sheet")

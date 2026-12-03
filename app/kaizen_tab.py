@@ -1,4 +1,4 @@
-"""Kaizen & standard work tab: Time study, Line balance, Labour standards, Kaizen (A3) and Standard work.
+"""Improve pages (Kaizen & standard work): Run Kaizen (A3), Time study, Line balance, Labour standards and Standard work.
 
 The study, standard and line tables start from the loaded data and are then kept in SQLite per company, like actions.
 Submitting a study proposes a Planning workbench draft with the new standard; when someone else approves it there, the
@@ -65,7 +65,23 @@ def _fmt_sec(s: float) -> str:
     return f"{s / 60:.1f} min" if s >= 120 else f"{s:.2f} s"
 
 
-def render(*, data, scen, store, dkey: str, frozen_ops, lock_fz: bool, active: list[dict]) -> None:
+def home_summary(*, data, store, dkey: str) -> dict:
+    """Headline numbers for the Home card: active events, their estimated savings and sustain checks due."""
+    ev = store.load_table(dkey, "kaizen_events", fallback=data.kaizen_events)
+    if ev.empty:
+        return dict(events=0, active=0, savings=0.0, due=pd.DataFrame(), portfolio=pd.DataFrame())
+    d = replace(data, kaizen_events=ev)
+    pf = kz.portfolio(d)
+    act = pf[pf["status"].isin(["Running", "Sustain"])] if len(pf) else pf
+    return dict(events=len(pf), active=len(act), savings=float(act["annual_savings"].sum()) if len(act) else 0.0,
+                due=kz.sustain_due(ev, data.settings.as_of_date), portfolio=act)
+
+
+SECTIONS = ("kaizen", "time_study", "line_balance", "labour", "standard_work")
+
+
+def render(*, data, scen, store, dkey: str, frozen_ops, lock_fz: bool, active: list[dict], section: str = "kaizen") -> None:
+    """One Improve page: ``section`` is one of SECTIONS (each is its own page in the navigation)."""
     t = {n: store.load_table(dkey, n, fallback=getattr(data, n)) for n in TABLES}
     drafts = store.list_drafts(dkey)
     info = {int(r.draft_id): (str(r.status), str(r.decided_by or ""), r.decided_at) for r in drafts.itertuples()} if len(drafts) else {}
@@ -84,17 +100,18 @@ def render(*, data, scen, store, dkey: str, frozen_ops, lock_fz: bool, active: l
         for n in notes:
             st.toast(n)
 
-    sub = st.tabs(["Kaizen", "Time study", "Line balance", "Labour standards", "Standard work"])
-    with sub[0]:
+    if section == "kaizen":
         kaizen_page.render(d, d_live, store, dkey)
-    with sub[1]:
+    elif section == "time_study":
         _time_study(d, d_live, store, dkey, scen, fz, active)
-    with sub[2]:
+    elif section == "line_balance":
         _line_balance(d, d_live, store, dkey)
-    with sub[3]:
+    elif section == "labour":
         _labour(d, d_live, store, dkey)
-    with sub[4]:
+    elif section == "standard_work":
         kaizen_page.standard_work(d, store, dkey)
+    else:
+        raise ValueError(f"unknown Improve section {section!r}")
 
 
 # ------------------------------------------------------------------ Time study
