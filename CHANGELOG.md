@@ -1,5 +1,23 @@
 # Changelog
 
+## [Unreleased] - Time study add-on
+
+### Added
+- **Time study** page, four views: **Studies**, **Stopwatch** (Start, Lap, Undo, Stop; timing runs in the browser and
+  survives a refresh), **Crew comparison** (up to 4 station and people options against demand, cost and balance; the chosen
+  one goes for approval) and **Line trial** (estimate against timed result, then approval). See
+  `docs/kaizen-standard-work.md`.
+- Table `crew_options`; study type, rating per element, source and time stamp of a cycle, estimate of a provisional standard.
+- Third sample company: Filling & Packing Demo Line (simulated data).
+- `tests/test_time_study_addon.py`, `tests/test_stopwatch.py`: the spec's result tables and acceptance tests.
+
+### Changed
+- A replaced standard is now called Retired (was Superseded); saved data is converted on load.
+- Cycles still needed counts abnormal cycles towards the minimum of 10 timed cycles.
+
+### Fixed
+- Downtime & scrap page crashed for a company without quality events.
+
 ## [Unreleased] - Plant P&L & Budget (redesign step 2)
 
 ### Changed (look and feel)

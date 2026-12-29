@@ -3,7 +3,8 @@
 The industrial-engineering side of the shop floor: time studies give standard times, standards feed the routing and the
 schedule, lines are balanced to takt, labour performance is measured against the standards, and kaizen events run on an
 A3 whose countermeasures go into the countermeasure log. Open it on the **Kaizen & standard work** tab, which has five
-pages: Kaizen, Time study, Line balance, Labour standards and Standard work. Both sample companies carry sample data.
+pages: Kaizen, Time study, Line balance, Labour standards and Standard work. The two full sample companies carry sample
+data; a third, small one shows the stopwatch, crew comparison and line trial.
 All names and figures are fictional.
 
 Built from the Kaizen & Standard Work module spec (Claude Doc). Decisions agreed on 1 Dec 2026:
@@ -27,6 +28,43 @@ Built from the Kaizen & Standard Work module spec (Claude Doc). Decisions agreed
 9. One tab with five pages rather than five new tabs.
 10. Built in two steps (A: studies, standards, line balance, labour; B: kaizen A3, documents, scenario 1).
 
+## Time study add-on: stopwatch, crew comparison, line trial
+
+Built from the Time Study spec (Claude Doc). Everything sits on the existing **Time study** page, as four views; there is
+no new page in the navigation.
+
+- **Studies**: the study list, a new study with typed or pasted cycles, and the standards register. An element can have
+  its own rating (blank = the study's rating).
+- **Stopwatch**: pick an element, then Start, Lap at the end of each cycle, Undo, Stop. Timing runs in the browser
+  (`app/stopwatch/`): each lap is the difference between two time stamps, so a slow connection does not change it. The run
+  is kept in the browser and survives a refresh. Stop sends the laps to the app; a lap that arrives twice is saved once
+  (known by its time stamp), and laps the app refuses stay on screen with the reason. A cycle can be marked abnormal with a
+  reason during the run or afterwards: it stays on record but out of the average.
+- **Crew comparison**: up to 4 options, each with its own stations and people per station, on the study's standard times.
+  Options that miss demand are marked. More than one person at a station needs a confirmation that there is space and
+  tooling for it. The chosen option goes to the Planning workbench as a proposal: its line cycle becomes the run time and
+  its people the crew size.
+- **Line trial**: a new product starts with an estimated, Provisional standard that does not change the plan. The trial's
+  timed result is shown against it in seconds and percent, per element and in total, then submitted for approval.
+
+Rules worth knowing:
+
+- **Cycles still needed** is the larger of (n - valid cycles) and (10 - cycles timed). An abnormal cycle counts as timed.
+- **Statuses** of a standard: Provisional, Draft, Proposed (waiting in the workbench), Approved, Retired, Rejected. Retired
+  was called Superseded before; saved data is converted when it is loaded.
+- Only an approved standard reaches the schedule, and the approver must be someone other than the proposer.
+- Full precision is kept in the calculations; only the screens round.
+
+| Crew comparison | Formula (`crew_options.evaluate_option`) |
+| --- | --- |
+| Station cycle | sum of the standard times at the station / people at the station |
+| Line cycle | the longest station cycle |
+| Units per hour, per shift | 3,600 / line cycle; available seconds / line cycle, rounded down |
+| Units per labour hour | units per hour / total people |
+| Balance efficiency | total standard time / (total people x line cycle) |
+| Labour cost per unit | labour rate x total people / units per hour |
+| Minimum people | total standard time / takt, rounded up |
+
 ## Calculations
 
 | What | Formula | Code |
@@ -48,7 +86,8 @@ Built from the Kaizen & Standard Work module spec (Claude Doc). Decisions agreed
 ## Tables
 
 New: `work_elements`, `time_studies`, `observations`, `standards`, `line_balance`, `labour_log`, `kaizen_events`, `a3`,
-`doc_revisions`. Changed: `routings.crew_size`; `countermeasures.event_id` and `expected_effect`. Column-by-column
+`doc_revisions`, `crew_options`. Added for the time study add-on: `time_studies.element_ratings` and `study_type`,
+`observations.source` and `recorded_at`, `standards.estimate_sec` and `element_estimates`. Changed: `routings.crew_size`; `countermeasures.event_id` and `expected_effect`. Column-by-column
 descriptions are in [data-format.md](data-format.md).
 
 In the app the study, standard, line, event, A3 and document tables start from the loaded data and are then kept in
@@ -59,7 +98,7 @@ SQLite per company, like actions and countermeasures.
 | Change | Path | Effect |
 | --- | --- | --- |
 | Study submitted | workbench draft with a `standard` action, proposed by name | waits for approval |
-| Draft approved (by someone else) | decision in force; `sync_standards` marks the standard Approved and the old one Superseded | run or setup hours change in every schedule run; freed capacity shows on the load chart |
+| Draft approved (by someone else) | decision in force; `sync_standards` marks the standard Approved and the old one Retired, with its end date | run or setup hours change in every schedule run; freed capacity shows on the load chart |
 | Rebalance approved | balance saved as a new version; if stations change, a draft with a `crew` action | crew size on the routing step and the dispatch list |
 | Kaizen countermeasure | row in `countermeasures` with `event_id` | SQDCC board and countermeasure log |
 | New method | standard approved in the last 30 days | operators qualified on that work centre listed for retraining |
@@ -87,7 +126,15 @@ faster blade assembly, an 8% slower template pack, a 6% faster UV print mode), t
 (WC-07 rebalance planned, a waste walk on the dock in sustain, 5S in the CNC cell closed). The kitting line's work
 instruction has a second revision.
 
+**Filling & Packing Demo Line (simulated data)**: one line, five elements, a new 500 ml pump bottle and its line trial
+TS-F01. E5 starts from a 7.00 s estimate and is timed at 7.84 s (+12%). The estimates of E1 to E4 are assumed to be carried
+over from a similar product. One person per element makes 3,443 units a shift against a demand of 4,500; three grouped
+stations with the same five people make 5,184. Until an option is approved the last three orders are late; approving the
+grouped stations brings them back on time.
+
 ## Known limits
+
+- An unfinished stopwatch run is kept in that browser only: it cannot be continued on another device.
 
 - Streamlit has no drag-and-drop: elements are moved between stations with a dropdown.
 - The Changeovers tab still reads the data file's changeover matrix; an approved setup standard scales the matrix

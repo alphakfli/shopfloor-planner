@@ -465,6 +465,8 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | `method` | `str` | `snapback` | snapback | continuous |
 | `units_observed` | `float` | `1.0` | Units made in one cycle (run studies; 1 for setups) |
 | `rating_pct` | `float` | `100.0` | Performance rating (100 = normal pace, 110 = faster) |
+| `element_ratings` | `str` | *(blank)* | Rating per element where it differs from rating_pct (e.g. E2=95; E3=105) |
+| `study_type` | `str` | `regular` | regular | line trial (first timing of a new product) |
 | `allowance_pct` | `float` | `12.0` | Personal, fatigue and delay allowance (%) |
 | `status` | `str` | `Open` | Open | Submitted | Approved | Rejected |
 | `notes` | `str` | *(blank)* | Notes (e.g. method studied) |
@@ -479,6 +481,8 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | `seconds` | `float` | `0.0` | Seconds for this element in this cycle |
 | `abnormal` | `bool` | `False` | True to leave the cycle out (dropped part, machine fault...) |
 | `abnormal_reason` | `str` | *(blank)* | Why the cycle is abnormal |
+| `source` | `str` | `typed` | How the cycle was recorded: stopwatch | typed | pasted |
+| `recorded_at` | `str` | *(blank)* | When the cycle was recorded (UTC; blank for older studies) |
 
 ## `standards`
 
@@ -495,12 +499,14 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | `allowance_pct` | `float` | `12.0` | Allowance (%) |
 | `standard_time_sec` | `float` | `0.0` | Standard time (seconds per unit or per setup) |
 | `crew_size` | `int` | `1` | People working the step |
-| `status` | `str` | `Approved` | Draft | Proposed | Approved | Superseded | Rejected | Provisional |
+| `status` | `str` | `Approved` | Provisional (estimate) | Draft | Proposed (waiting for approval) | Approved | Retired (replaced) | Rejected |
 | `effective_date` | `date` | *(blank)* | Date the standard took effect |
 | `proposed_by` | `str` | *(blank)* | Person who submitted it |
 | `approved_by` | `str` | *(blank)* | Person who approved it |
 | `draft_id` | `int` | `0` | Planning workbench draft that carries it (0 = none) |
 | `note` | `str` | *(blank)* | Note |
+| `estimate_sec` | `float` | `0.0` | Estimated standard before the line trial (seconds per unit; 0 = none) |
+| `element_estimates` | `str` | *(blank)* | Estimated standard seconds per element (e.g. E1=3.36; E5=7) |
 
 ## `line_balance`
 
@@ -517,6 +523,19 @@ Download a ready-to-fill blank workbook from the sidebar (**Download blank .xlsx
 | `overridden` | `bool` | `False` | True if the planner placed it by hand |
 | `version` | `int` | `1` | Balance version |
 | `approved_by` | `str` | *(blank)* | Person who approved this balance |
+
+## `crew_options`
+
+| Column | Type | Default | Description |
+| --- | --- | --- | --- |
+| `option_id` | `str` | *(blank)* | Kaizen: crew option ID (e.g. LN-FILL-A) |
+| `line_id` | `str` | *(blank)* | Line in line_balance the option is for |
+| `name` | `str` | *(blank)* | Option name |
+| `stations` | `int` | `1` | Number of stations |
+| `elements` | `str` | *(blank)* | Elements per station: stations separated by |, elements by commas (e.g. E1, E2 | E3 | E4, E5) |
+| `people` | `str` | *(blank)* | People per station, separated by | (e.g. 2 | 1 | 2) |
+| `labour_rate` | `float` | `0.0` | Labour rate per person per hour |
+| `chosen` | `bool` | `False` | True for the option the planner chose (its crew goes on the standard) |
 
 ## `labour_log`
 

@@ -7,8 +7,12 @@ How it hangs together (agreed design, see docs/kaizen-standard-work.md):
 * a time study gives a draft standard; **submitting** it creates a Planning workbench draft with a ``standard`` action,
   proposed by one person and approved by another. Once approved the action is a decision in force, so the routing's
   run hours (run standards) or setup hours (setup standards) change in every schedule run and the freed capacity shows
-  against the plan in force. ``sync_standards`` then marks the standard Approved and the one it replaces Superseded;
-* a routing step with no approved standard is **provisional**: the routing's own hours are used until a study is done;
+  against the plan in force. ``sync_standards`` then marks the standard Approved and the one it replaces Retired;
+* a routing step with no approved standard is **provisional**: the routing's own hours are used until a study is done.
+  A new product can carry an estimated standard (status Provisional, seconds per element); it never changes the plan.
+  After the line trial the estimate is compared with the timed result, and approval retires it;
+* a line can compare **crew options** (``crew_options``: stations with one or more people). The chosen option's line cycle
+  and crew go on the standard that is sent for approval;
 * a line is one routing step with a crew; its stations are operator positions. An approved rebalance that changes the
   number of stations becomes a ``crew`` action (crew size on the routing step, shown on the dispatch list);
 * labour performance comes from ``labour_log``: earned hours = good units x standard labour hours per unit (the routing's
@@ -19,17 +23,19 @@ How it hangs together (agreed design, see docs/kaizen-standard-work.md):
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime, timezone
 
 import pandas as pd
 
+from shopfloor import crew_options as co
 from shopfloor.line_balance import assign_stations, balance_metrics, station_loads, takt_seconds
 from shopfloor.models import Dataset, normalize
-from shopfloor.time_study import abnormal_cycles, study_summary
+from shopfloor.time_study import abnormal_cycles, format_map, parse_map, study_summary
 from shopfloor.workbench import Action, apply_actions
 
 LIVE = ("Approved",)
 OPEN = ("Draft", "Proposed")
+REGULAR, LINE_TRIAL = "regular", "line trial"
 
 
 def step_label(product_family: str, seq: int, wc_id: str, kind: str = "run") -> str:
@@ -77,6 +83,23 @@ def live_standard(data: Dataset, product_family: str, seq: int, wc_id: str, kind
     return st[m].sort_values("version").iloc[-1]
 
 
+def estimate_for_step(data: Dataset, product_family: str, seq: int, wc_id: str, kind: str = "run") -> tuple[pd.Series | None, dict]:
+    """The latest estimated standard of a step (kept after approval retires it) and its seconds per element."""
+    st = data.standards
+    m = _key(st, product_family, seq, wc_id, kind) & (st["estimate_sec"] > 0) & st["study_id"].eq("")
+    if not m.any():
+        return None, {}
+    row = st[m].sort_values("version").iloc[-1]
+    return row, parse_map(row["element_estimates"])
+
+
+def waiting_standard(data: Dataset, product_family: str, seq: int, wc_id: str, kind: str) -> pd.Series | None:
+    """A standard of this step already sent for approval, or None."""
+    st = data.standards
+    m = _key(st, product_family, seq, wc_id, kind) & (st["status"] == "Proposed")
+    return st[m].iloc[-1] if m.any() else None
+
+
 def standards_register(data: Dataset) -> pd.DataFrame:
     """One row per routing step (and per work-centre setup standard): the standard in force, or Provisional."""
     rows = []
@@ -85,12 +108,14 @@ def standards_register(data: Dataset) -> pd.DataFrame:
             continue   # workbench clone for an alternate machine
         live = live_standard(data, r.product_family, r.seq, r.wc_id, "run")
         rt_sec = float(r.run_hours_per_unit) * 3600.0
+        est, _ = estimate_for_step(data, r.product_family, r.seq, r.wc_id)
+        est_v, est_sec = (int(est["version"]), float(est["estimate_sec"])) if est is not None else (0, rt_sec)
         rows.append(dict(
             step=step_label(r.product_family, r.seq, r.wc_id), product_family=r.product_family, seq=int(r.seq),
             wc_id=r.wc_id, kind="run", operation=r.operation,
             status="Approved" if live is not None else "Provisional",
-            version=int(live["version"]) if live is not None else 0,
-            standard_sec=round(float(live["standard_time_sec"]), 2) if live is not None else round(rt_sec, 2),
+            version=int(live["version"]) if live is not None else est_v,
+            standard_sec=round(float(live["standard_time_sec"]), 2) if live is not None else round(est_sec, 2),
             routing_sec=round(rt_sec, 2), crew=crew_of(data, r.product_family, r.seq, r.wc_id),
             study_id=str(live["study_id"]) if live is not None else "",
             effective_date=live["effective_date"] if live is not None else pd.NaT,
@@ -120,8 +145,7 @@ def study_result(data: Dataset, study_id: str) -> dict:
     s = study_row(data, study_id)
     obs = data.observations[data.observations["study_id"] == study_id]
     el = data.work_elements.set_index("element_id")
-    summ = study_summary(obs, allowance_pct=float(s["allowance_pct"]),
-                         ratings={e: float(s["rating_pct"]) for e in obs["element_id"].unique()})
+    summ = study_summary(obs, allowance_pct=float(s["allowance_pct"]), ratings=ratings_of(s, obs["element_id"].unique()))
     if len(summ):
         summ.insert(1, "description", summ["element_id"].map(el["description"]).fillna(""))
         summ.insert(2, "type", summ["element_id"].map(el["type"]).fillna(""))
@@ -131,20 +155,94 @@ def study_result(data: Dataset, study_id: str) -> dict:
     units = max(float(s["units_observed"]), 1e-9)
     per_cycle = float(summ["standard_sec"].sum()) if len(summ) else 0.0
     normal_cycle = float(summ["normal_sec"].sum()) if len(summ) else 0.0
-    warnings = [f"{r.element_id}: {r.cycles_valid} valid cycles, {max(10, r.cycles_needed)} needed for +/-5% at 95%."
+    warnings = [f"{r.element_id} {r.description}: {r.cycles_more} more cycle{'s' if r.cycles_more != 1 else ''} needed "
+                f"({r.cycles_valid} valid so far; {r.cycles_needed} give +/-5% accuracy at 95% confidence, and at least 10 are timed)."
                 for r in summ.itertuples() if not r.enough_cycles]
-    return dict(study=s, elements=summ, abnormal=abnormal_cycles(obs), standard_cycle_sec=round(per_cycle, 2),
-                normal_cycle_sec=round(normal_cycle, 2), standard_sec=round(per_cycle / units, 4),
-                normal_sec=round(normal_cycle / units, 4), warnings=warnings)
+    return dict(study=s, elements=summ, abnormal=abnormal_cycles(obs), standard_cycle_sec=per_cycle,
+                normal_cycle_sec=normal_cycle, standard_sec=per_cycle / units, normal_sec=normal_cycle / units,
+                warnings=warnings)
+
+
+def ratings_of(study: pd.Series, elements) -> dict[str, float]:
+    """Rating % per element: the study's rating, unless the element has its own."""
+    own = parse_map(study.get("element_ratings", ""))
+    return {str(e): own.get(str(e), float(study["rating_pct"])) for e in elements}
+
+
+def study_elements(data: Dataset, study_id: str) -> pd.DataFrame:
+    """The work elements of the step a study times, in order."""
+    s, el = study_row(data, study_id), data.work_elements
+    return el[_key(el, s["product_family"], s["seq"], s["wc_id"], s["kind"])].sort_values("element_no").reset_index(drop=True)
+
+
+def untimed_elements(data: Dataset, study_id: str) -> list[str]:
+    """Elements the study still has to time: those with an estimate, else every element of a line step."""
+    s = study_row(data, study_id)
+    if s["kind"] != "run":
+        return []
+    _, est = estimate_for_step(data, s["product_family"], s["seq"], s["wc_id"])
+    want = list(est)
+    if not want and line_for_step(data, s["product_family"], s["seq"]):
+        want = list(study_elements(data, study_id)["element_id"])
+    obs = data.observations
+    timed = set(obs.loc[(obs["study_id"] == study_id) & ~obs["abnormal"], "element_id"])
+    return [e for e in want if e not in timed]
+
+
+# ---- line trial: a new product's estimate against the timed result
+def provisional_standard(data: Dataset, product_family: str, seq: int, wc_id: str, estimates: dict[str, float], by: str,
+                         note: str = "") -> dict:
+    """The Provisional standard of a new product, from estimated seconds per element. It never changes the routing."""
+    est = {str(k): float(v) for k, v in estimates.items() if float(v or 0) > 0}
+    if not est:
+        raise ValueError("Enter an estimated standard for at least one element.")
+    if live_standard(data, product_family, seq, wc_id, "run") is not None:
+        raise ValueError("This step already has an approved standard: run a regular study instead.")
+    st = data.standards
+    m = _key(st, product_family, seq, wc_id, "run")
+    total = sum(est.values())
+    return dict(standard_id=_next_id(st, "standard_id", "STD"), product_family=product_family, seq=int(seq), wc_id=wc_id,
+                kind="run", study_id="", version=int(st.loc[m, "version"].max()) + 1 if m.any() else 1, normal_time_sec=0.0,
+                standard_time_sec=total, estimate_sec=total, element_estimates=format_map(est),
+                crew_size=crew_of(data, product_family, seq, wc_id), status="Provisional",
+                effective_date=pd.Timestamp(data.settings.as_of_date), proposed_by=by, note=note or "Estimate before the line trial")
+
+
+def trial_comparison(data: Dataset, study_id: str) -> pd.DataFrame:
+    """Estimated against timed standard, per element and in total (elements that have both): seconds and percent."""
+    s = study_row(data, study_id)
+    _, est = estimate_for_step(data, s["product_family"], s["seq"], s["wc_id"], s["kind"])
+    cols = ["element_id", "description", "estimate_sec", "standard_sec", "diff_sec", "diff_pct"]
+    if not est:
+        return pd.DataFrame(columns=cols)
+    res = study_result(data, study_id)["elements"]
+    timed = dict(zip(res["element_id"], res["standard_sec"], strict=False))
+    desc = data.work_elements.set_index("element_id")["description"]
+    rows = [dict(element_id=e, description=str(desc.get(e, "")), estimate_sec=est.get(e), standard_sec=timed.get(e))
+            for e in [*est, *[t for t in timed if t not in est]]]
+    both = [r for r in rows if r["estimate_sec"] is not None and r["standard_sec"] is not None]
+    if both:
+        rows.append(dict(element_id="Total", description="" if len(both) == len(rows) else "elements estimated and timed",
+                         estimate_sec=sum(r["estimate_sec"] for r in both), standard_sec=sum(r["standard_sec"] for r in both)))
+    out = pd.DataFrame(rows, columns=cols[:4]).astype({"estimate_sec": float, "standard_sec": float})
+    out["diff_sec"] = out["standard_sec"] - out["estimate_sec"]
+    out["diff_pct"] = out["diff_sec"] / out["estimate_sec"] * 100.0
+    return out
 
 
 def compare_with_current(data: Dataset, study_id: str) -> dict:
     s = study_row(data, study_id)
     res = study_result(data, study_id)
     live = live_standard(data, s["product_family"], s["seq"], s["wc_id"], s["kind"])
-    cur = float(live["standard_time_sec"]) if live is not None else routing_seconds(data, s["product_family"], s["seq"], s["wc_id"], s["kind"])
+    est, _ = estimate_for_step(data, s["product_family"], s["seq"], s["wc_id"], s["kind"])
+    if live is not None:
+        cur, source = float(live["standard_time_sec"]), "approved standard"
+    elif est is not None:
+        cur, source = float(est["estimate_sec"]), "provisional estimate"
+    else:
+        cur, source = routing_seconds(data, s["product_family"], s["seq"], s["wc_id"], s["kind"]), "routing (provisional)"
     new = res["standard_sec"]
-    return dict(current_sec=round(cur, 4), current_source="approved standard" if live is not None else "routing (provisional)",
+    return dict(current_sec=round(cur, 4), current_source=source,
                 new_sec=new, change_pct=round((new - cur) / cur * 100.0, 1) if cur else 0.0)
 
 
@@ -152,6 +250,20 @@ def _next_id(df: pd.DataFrame, col: str, prefix: str) -> str:
     ids = df[col].astype(str)
     nums = pd.to_numeric(ids[ids.str.startswith(f"{prefix}-")].str.extract(r"(\d+)$")[0], errors="coerce").dropna()
     return f"{prefix}-{int(nums.max()) + 1 if len(nums) else 1:02d}"
+
+
+def evaluate_crew(data: Dataset, study_id: str, option: pd.Series | dict, available_sec: float | None = None,
+                  demand: float | None = None) -> dict:
+    """A crew option with the standard times of one study (available time and demand default to the line's)."""
+    s = study_row(data, study_id)
+    res = study_result(data, study_id)["elements"]
+    if available_sec is None or demand is None:
+        info = line_setup(data, line_for_step(data, s["product_family"], s["seq"]))
+        available_sec = info["available_min"] * 60.0 if available_sec is None else available_sec
+        demand = info["demand"] if demand is None else demand
+    return co.evaluate_option(co.parse_stations(option["elements"], option["people"]),
+                              dict(zip(res["element_id"], res["standard_sec"], strict=False)), available_sec, demand,
+                              float(option["labour_rate"]))
 
 
 def standard_action(data: Dataset, study_id: str, crew: int | None = None) -> tuple[dict, dict]:
@@ -171,6 +283,9 @@ def standard_action(data: Dataset, study_id: str, crew: int | None = None) -> tu
                version=int(st.loc[m, "version"].max()) + 1 if m.any() else 1, normal_time_sec=res["normal_sec"],
                allowance_pct=float(s["allowance_pct"]), standard_time_sec=res["standard_sec"], crew_size=crew, status="Draft",
                effective_date=None, note=str(s["notes"]))
+    est, by_element = estimate_for_step(data, fam, seq, wc, kind)
+    if est is not None:
+        row.update(estimate_sec=float(est["estimate_sec"]), element_estimates=format_map(by_element))
     params = dict(standard_id=sid, product_family=fam, seq=seq, wc_id=wc, standard_kind=kind)
     if kind == "setup":
         cmp_ = compare_with_current(data, study_id)
@@ -178,14 +293,22 @@ def standard_action(data: Dataset, study_id: str, crew: int | None = None) -> tu
     else:
         run_sec, labour_sec = res["standard_sec"], res["standard_sec"] * crew
         line = line_for_step(data, fam, seq)
-        if line:   # a balanced line runs at its bottleneck station's pace with one person per station
+        units = max(float(s["units_observed"]), 1e-9)
+        option = co.chosen_option(data.crew_options, line) if line else None
+        if option is not None:   # the planner's crew option: its line cycle and total people
+            ev = evaluate_crew(data, study_id, option)
+            crew, run_sec = int(ev["people"]), ev["line_cycle_sec"] / units
+            how = f"crew option {option['name']}: {crew} people, line cycle {ev['line_cycle_sec']:.2f} s"
+        elif line:   # a balanced line runs at its bottleneck station's pace with one person per station
             info = line_setup(data, line)
-            ev = evaluate_line(info["elements"], info["available_min"], info["demand"])
-            units = max(float(s["units_observed"]), 1e-9)
-            crew = int(ev["metrics"]["stations"])
-            run_sec = ev["metrics"]["bottleneck_sec"] / units
+            timed = dict(zip(res["elements"]["element_id"], res["elements"]["standard_sec"], strict=False))
+            el = info["elements"].assign(seconds=info["elements"]["element_id"].map(timed).fillna(0.0))
+            ev = evaluate_line(el, info["available_min"], info["demand"])
+            crew, run_sec = int(ev["metrics"]["stations"]), float(ev["stations"]["seconds"].max()) / units
+            how = f"line {line}: run at the bottleneck station"
+        if line:
             labour_sec = run_sec * crew
-            row.update(crew_size=crew, note=(row["note"] + "; " if row["note"] else "") + f"line {line}: run at the bottleneck station")
+            row.update(crew_size=crew, note=(row["note"] + "; " if row["note"] else "") + how)
         params.update(run_hours_per_unit=round(run_sec / 3600.0, 9), labour_hours_per_unit=round(labour_sec / 3600.0, 9),
                       crew_size=crew)
     return row, dict(kind="standard", params=params)
@@ -200,10 +323,14 @@ def sync_standards(standards: pd.DataFrame, studies: pd.DataFrame, drafts: dict[
                    today: date) -> tuple[pd.DataFrame, pd.DataFrame, bool]:
     """Follow the workbench decisions: ``drafts`` maps draft_id -> (status, decided_by, decided_at).
 
-    A Proposed standard whose draft was approved becomes Approved (the one it replaces Superseded); a rejected one
-    becomes Rejected. The study follows.
+    A Proposed standard whose draft was approved becomes Approved (the approved or provisional one it replaces becomes
+    Retired and keeps its date); a rejected one becomes Rejected. The study follows, unless it already gave an approved
+    standard (a new crew option that was turned down does not undo the study).
     """
-    st, ts, changed = standards.copy(), studies.copy(), False
+    st, ts = standards.copy(), studies.copy()
+    old = st["status"] == "Superseded"   # the name used before "Retired"
+    st.loc[old, "status"] = "Retired"
+    changed = bool(old.any())
     for i in st.index[st["status"].isin(OPEN) & (st["draft_id"] > 0)]:
         info = drafts.get(int(st.at[i, "draft_id"]))
         if not info or info[0] not in ("Approved", "Rejected"):
@@ -211,12 +338,13 @@ def sync_standards(standards: pd.DataFrame, studies: pd.DataFrame, drafts: dict[
         status, who = info[0], info[1]
         if status == "Approved":
             same = _key(st, st.at[i, "product_family"], st.at[i, "seq"], st.at[i, "wc_id"], st.at[i, "kind"])
-            st.loc[same & st["status"].isin(LIVE), "status"] = "Superseded"
+            st.loc[same & st["status"].isin([*LIVE, "Provisional"]), "status"] = "Retired"
             st.at[i, "status"], st.at[i, "approved_by"] = "Approved", who
             st.at[i, "effective_date"] = pd.Timestamp(today)
         else:
             st.at[i, "status"] = "Rejected"
-        ts.loc[ts["study_id"] == st.at[i, "study_id"], "status"] = status
+        mine = ts["study_id"] == st.at[i, "study_id"]
+        ts.loc[mine if status == "Approved" else mine & (ts["status"] != "Approved"), "status"] = status
         changed = True
     return st, ts, changed
 
@@ -420,36 +548,122 @@ def freed_capacity(base_load: pd.DataFrame, new_load: pd.DataFrame, wc_id: str, 
     return out.round(1).reset_index().rename(columns={"index": "week"})
 
 
-def new_study_tables(data: Dataset, header: dict, cycles: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, str]:
+def new_line(data: Dataset, product_family: str, seq: int, wc_id: str, available_min: float, demand: float, by: str) -> pd.DataFrame:
+    """Make a routing step a line: one station per element to start from, with its available time and demand."""
+    if line_for_step(data, product_family, seq):
+        raise ValueError("This step already has a line.")
+    el = data.work_elements
+    el = el[_key(el, product_family, seq, wc_id, "run")].sort_values("element_no")
+    if el.empty or available_min <= 0 or demand <= 0:
+        raise ValueError("A line needs work elements, available time and demand.")
+    lid, n = f"LN-{wc_id}-{int(seq)}", 1
+    while lid in set(data.line_balance["line_id"]):
+        n += 1
+        lid = f"LN-{wc_id}-{int(seq)}-{n}"
+    rows = pd.DataFrame([dict(line_id=lid, product_family=product_family, seq=int(seq), wc_id=wc_id, available_min_shift=available_min,
+                              demand_per_shift=demand, element_id=e, station=k + 1, overridden=False, version=1, approved_by=by)
+                         for k, e in enumerate(el["element_id"])])
+    lb = data.line_balance
+    return normalize("line_balance", rows if lb.empty else pd.concat([lb, rows], ignore_index=True))
+
+
+# ---- cycles recorded on a study
+def add_laps(data: Dataset, study_id: str, element_id: str, laps: list[dict]) -> pd.DataFrame:
+    """Append stopwatch laps (``seconds``, ``reason`` = blank or why it is abnormal, ``recorded_at``) as cycles.
+
+    Sending the same laps twice (a slow connection, a page refresh) adds them once: a lap is known by its time stamp.
+    """
+    if study_row(data, study_id)["status"] != "Open":
+        raise ValueError(f"Study {study_id} is no longer open: its cycles cannot change.")
+    if element_id not in set(study_elements(data, study_id)["element_id"]):
+        raise ValueError(f"{element_id} is not an element of study {study_id}.")
+    ob = data.observations
+    mine = ob[(ob["study_id"] == study_id) & (ob["element_id"] == element_id)]
+    have = set(mine.loc[mine["source"] == "stopwatch", "recorded_at"])
+    n = int(mine["cycle_no"].max()) if len(mine) else 0
+    rows = []
+    for lap in laps:
+        sec, at, why = float(lap["seconds"]), str(lap["recorded_at"]), str(lap.get("reason") or "").strip()
+        if not sec > 0 or at in have:
+            continue
+        have.add(at)
+        n += 1
+        rows.append(dict(study_id=study_id, element_id=element_id, cycle_no=n, seconds=sec, abnormal=bool(why),
+                         abnormal_reason=why, source="stopwatch", recorded_at=at))
+    if not rows:
+        return ob
+    new = pd.DataFrame(rows)
+    return normalize("observations", new if ob.empty else pd.concat([ob, new], ignore_index=True))
+
+
+def flag_cycle(data: Dataset, study_id: str, element_id: str, cycle_no: int, reason: str) -> pd.DataFrame:
+    """Mark a saved cycle abnormal with a reason, or valid again (blank reason). The cycle itself is never deleted."""
+    if study_row(data, study_id)["status"] != "Open":
+        raise ValueError(f"Study {study_id} is no longer open: its cycles cannot change.")
+    ob = data.observations.copy()
+    m = (ob["study_id"] == study_id) & (ob["element_id"] == element_id) & (ob["cycle_no"] == int(cycle_no))
+    ob.loc[m, "abnormal"], ob.loc[m, "abnormal_reason"] = bool(reason.strip()), reason.strip()
+    return ob
+
+
+def elements_from_grid(data: Dataset, fam: str, seq: int, wc: str, kind: str, grid: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
+    """Add the new elements of an entry grid (blank or unknown element_id). Returns the work_elements table and the
+    element id of each grid row ("" for an empty row)."""
+    el = data.work_elements
+    have = el[_key(el, fam, seq, wc, kind)]
+    n_el = int(have["element_no"].max()) if len(have) else 0
+    known, new_el, ids = set(el["element_id"]), [], []
+    for r in grid.itertuples():
+        eid, desc = str(r.element_id or "").strip(), str(r.description or "").strip()
+        if not eid and not desc and not str(getattr(r, "cycles", "") or "").strip():
+            ids.append("")
+            continue
+        if eid not in known:
+            n_el += 1
+            eid = eid or f"EL-{wc}-{fam[:3].upper() or 'SU'}{seq}-{n_el:02d}"
+            known.add(eid)
+            new_el.append(dict(element_id=eid, product_family=fam, seq=seq, wc_id=wc, kind=kind, element_no=n_el, description=desc,
+                               type=str(r.type or "manual"), value_add=str(r.value_add or "VA")))
+        ids.append(eid)
+    if new_el:
+        new = pd.DataFrame(new_el)
+        el = normalize("work_elements", new if el.empty else pd.concat([el, new], ignore_index=True))
+    return el, ids
+
+
+def new_study_tables(data: Dataset, header: dict, cycles: pd.DataFrame, need_cycles: bool = True) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, str]:
     """Add a study entered in the app.
 
     ``header``: product_family, seq, wc_id, kind, operator_id, observer, date, method, units_observed, rating_pct,
-    allowance_pct, notes. ``cycles``: element_id (blank = new element), description, type, value_add, cycles (text of
-    seconds; continuous readings when method is continuous), abnormal (text "cycle: reason; cycle: reason").
+    allowance_pct, notes, study_type, source (typed or pasted). ``cycles``: element_id (blank = new element), description,
+    type, value_add, rating (blank = the study's), cycles (text of seconds; continuous readings when method is
+    continuous), abnormal (text "cycle: reason; cycle: reason"). With ``need_cycles`` off the elements may have no cycles
+    yet: they are timed with the stopwatch.
     Returns (time_studies, observations, work_elements, study_id).
     """
     from shopfloor.time_study import parse_cycles, snapback_from_continuous
     sid = _next_id(data.time_studies, "study_id", "TS")
     while sid in set(data.time_studies["study_id"]):
         sid = sid + "x"
-    el, obs = data.work_elements.copy(), []
     fam, seq, wc, kind = header["product_family"], int(header["seq"]), header["wc_id"], header["kind"]
-    have = el[(el["product_family"] == fam) & (el["seq"] == seq) & (el["wc_id"] == wc) & (el["kind"] == kind)]
-    n_el = int(have["element_no"].max()) if len(have) else 0
-    new_el = []
-    for r in cycles.itertuples():
+    if need_cycles:   # rows without cycles are not part of the study
+        cycles = cycles[[bool(parse_cycles(str(c or ""))) for c in cycles["cycles"]]]
+    el, ids = elements_from_grid(data, fam, seq, wc, kind, cycles)
+    if not need_cycles and not any(ids):
+        raise ValueError("Describe at least one element to time.")
+    obs, ratings = [], {}
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    source = str(header.get("source") or "typed")
+    header = {k: v for k, v in header.items() if k != "source"}
+    for eid, r in zip(ids, cycles.itertuples(), strict=True):
+        if not eid:
+            continue
         secs = parse_cycles(str(r.cycles or ""))
         if header.get("method") == "continuous":
             secs = snapback_from_continuous(secs)
-        if not secs:
-            continue
-        eid = str(r.element_id or "").strip()
-        if not eid or eid not in set(el["element_id"]):
-            n_el += 1
-            eid = eid or f"EL-{wc}-{fam[:3].upper() or 'SU'}{seq}-{n_el:02d}"
-            new_el.append(dict(element_id=eid, product_family=fam, seq=seq, wc_id=wc, kind=kind, element_no=n_el,
-                               description=str(r.description or ""), type=str(r.type or "manual"),
-                               value_add=str(r.value_add or "VA")))
+        own = pd.to_numeric(getattr(r, "rating", None), errors="coerce")
+        if pd.notna(own) and own > 0 and float(own) != float(header["rating_pct"]):
+            ratings[eid] = float(own)
         bad = {}
         for part in str(getattr(r, "abnormal", "") or "").split(";"):
             if ":" in part:
@@ -460,12 +674,11 @@ def new_study_tables(data: Dataset, header: dict, cycles: pd.DataFrame) -> tuple
                     pass
         for i, sec in enumerate(secs):
             obs.append(dict(study_id=sid, element_id=eid, cycle_no=i + 1, seconds=float(sec), abnormal=(i + 1) in bad,
-                            abnormal_reason=bad.get(i + 1, "")))
-    if not obs:
+                            abnormal_reason=bad.get(i + 1, ""), source=source, recorded_at=now))
+    if need_cycles and not obs:
         raise ValueError("Enter the cycles of at least one element.")
-    ts = normalize("time_studies", pd.concat([data.time_studies, pd.DataFrame([dict(header, study_id=sid, status="Open")])],
+    ts = normalize("time_studies", pd.concat([data.time_studies, pd.DataFrame([dict(header, study_id=sid, status="Open",
+                                                                                       element_ratings=format_map(ratings))])],
                                              ignore_index=True))
-    ob = normalize("observations", pd.concat([data.observations, pd.DataFrame(obs)], ignore_index=True))
-    if new_el:
-        el = normalize("work_elements", pd.concat([el, pd.DataFrame(new_el)], ignore_index=True))
+    ob = normalize("observations", pd.concat([data.observations, pd.DataFrame(obs)], ignore_index=True)) if obs else data.observations
     return ts, ob, el, sid

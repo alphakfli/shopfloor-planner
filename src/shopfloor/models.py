@@ -397,6 +397,8 @@ SCHEMA: dict[str, list[tuple[str, str, object, str]]] = {
         ("method", "str", "snapback", "snapback | continuous"),
         ("units_observed", "float", 1.0, "Units made in one cycle (run studies; 1 for setups)"),
         ("rating_pct", "float", 100.0, "Performance rating (100 = normal pace, 110 = faster)"),
+        ("element_ratings", "str", "", "Rating per element where it differs from rating_pct (e.g. E2=95; E3=105)"),
+        ("study_type", "str", "regular", "regular | line trial (first timing of a new product)"),
         ("allowance_pct", "float", 12.0, "Personal, fatigue and delay allowance (%)"),
         ("status", "str", "Open", "Open | Submitted | Approved | Rejected"),
         ("notes", "str", "", "Notes (e.g. method studied)"),
@@ -408,6 +410,8 @@ SCHEMA: dict[str, list[tuple[str, str, object, str]]] = {
         ("seconds", "float", 0.0, "Seconds for this element in this cycle"),
         ("abnormal", "bool", False, "True to leave the cycle out (dropped part, machine fault...)"),
         ("abnormal_reason", "str", "", "Why the cycle is abnormal"),
+        ("source", "str", "typed", "How the cycle was recorded: stopwatch | typed | pasted"),
+        ("recorded_at", "str", "", "When the cycle was recorded (UTC; blank for older studies)"),
     ],
     "standards": [
         ("standard_id", "str", "", "Kaizen: standard ID (e.g. STD-07)"),
@@ -421,12 +425,14 @@ SCHEMA: dict[str, list[tuple[str, str, object, str]]] = {
         ("allowance_pct", "float", 12.0, "Allowance (%)"),
         ("standard_time_sec", "float", 0.0, "Standard time (seconds per unit or per setup)"),
         ("crew_size", "int", 1, "People working the step"),
-        ("status", "str", "Approved", "Draft | Proposed | Approved | Superseded | Rejected | Provisional"),
+        ("status", "str", "Approved", "Provisional (estimate) | Draft | Proposed (waiting for approval) | Approved | Retired (replaced) | Rejected"),
         ("effective_date", "date", None, "Date the standard took effect"),
         ("proposed_by", "str", "", "Person who submitted it"),
         ("approved_by", "str", "", "Person who approved it"),
         ("draft_id", "int", 0, "Planning workbench draft that carries it (0 = none)"),
         ("note", "str", "", "Note"),
+        ("estimate_sec", "float", 0.0, "Estimated standard before the line trial (seconds per unit; 0 = none)"),
+        ("element_estimates", "str", "", "Estimated standard seconds per element (e.g. E1=3.36; E5=7)"),
     ],
     "line_balance": [
         ("line_id", "str", "", "Kaizen: line ID (one routing step with a crew, e.g. LN-BND)"),
@@ -440,6 +446,16 @@ SCHEMA: dict[str, list[tuple[str, str, object, str]]] = {
         ("overridden", "bool", False, "True if the planner placed it by hand"),
         ("version", "int", 1, "Balance version"),
         ("approved_by", "str", "", "Person who approved this balance"),
+    ],
+    "crew_options": [
+        ("option_id", "str", "", "Kaizen: crew option ID (e.g. LN-FILL-A)"),
+        ("line_id", "str", "", "Line in line_balance the option is for"),
+        ("name", "str", "", "Option name"),
+        ("stations", "int", 1, "Number of stations"),
+        ("elements", "str", "", "Elements per station: stations separated by |, elements by commas (e.g. E1, E2 | E3 | E4, E5)"),
+        ("people", "str", "", "People per station, separated by | (e.g. 2 | 1 | 2)"),
+        ("labour_rate", "float", 0.0, "Labour rate per person per hour"),
+        ("chosen", "bool", False, "True for the option the planner chose (its crew goes on the standard)"),
     ],
     "labour_log": [
         ("date", "date", None, "Kaizen: production date"),
@@ -609,6 +625,7 @@ class Dataset:
     observations: pd.DataFrame = field(default_factory=lambda: empty_table("observations"))
     standards: pd.DataFrame = field(default_factory=lambda: empty_table("standards"))
     line_balance: pd.DataFrame = field(default_factory=lambda: empty_table("line_balance"))
+    crew_options: pd.DataFrame = field(default_factory=lambda: empty_table("crew_options"))
     labour_log: pd.DataFrame = field(default_factory=lambda: empty_table("labour_log"))
     kaizen_events: pd.DataFrame = field(default_factory=lambda: empty_table("kaizen_events"))
     a3: pd.DataFrame = field(default_factory=lambda: empty_table("a3"))

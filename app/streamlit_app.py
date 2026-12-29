@@ -52,6 +52,7 @@ from shopfloor.reports import (
 )
 from shopfloor.sample import build_sample
 from shopfloor.sample_boxplant import build_box_sample
+from shopfloor.sample_fillpack import build_fillpack_sample
 from shopfloor.scheduler import DISPATCH_RULES
 
 st.set_page_config(page_title="ShopFloor Planner — MTO APS & Shop Floor", page_icon="🏭", layout="wide")
@@ -117,6 +118,7 @@ def _get_store() -> PlanStore:
 SAMPLES = {
     "Northstar Custom Signs & Graphics (sign shop)": build_sample,
     "Cedarline Box Co. (corrugated sheet plant)": build_box_sample,
+    "Filling & Packing Demo Line (simulated data)": build_fillpack_sample,
 }
 
 
@@ -204,6 +206,8 @@ SAMPLE_NOTE = {
                  "calendar, 8 work centres, 28 operators, 20 customers and a season of sales orders (about 600 lines).",
     "Cedarline": "Cedarline Box Co. (fictional corrugated sheet plant): high-mix short runs on 7 work centres, two shifts, "
                  "24 operators, 300 SKUs for 40 customers, 12 weeks of history and about 260 open work orders.",
+    "Filling": "Simulated data: one filling and packing line with a new pump bottle, for the stopwatch, crew comparison and line "
+               "trial on the Time study page. Pages that need orders, costs or shift history have little to show.",
 }
 
 
@@ -217,6 +221,9 @@ with _topbar:
     src_opts = ["Sample company", "Upload Excel or CSV"]
     if _HAS_DROP:
         src_opts.insert(1, "ERP Drop Folder (data/erp_drop)")
+    for _k, _q, _opts in (("sf_src", "source", src_opts), ("sf_sample", "plant", list(SAMPLES))):
+        if _k not in st.session_state and st.query_params.get(_q) in _opts:   # a refreshed Time study page keeps its plant
+            st.session_state[_k] = st.query_params[_q]
     _tb_label(tb[0], "Data")
     src_mode = tb[0].selectbox("Source", src_opts, key="sf_src", label_visibility="collapsed")
     issues = []

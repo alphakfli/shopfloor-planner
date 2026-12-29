@@ -91,7 +91,7 @@ def test_workbench_decisions_drive_the_standard_status(box):
     assert changed
     by = st.set_index("standard_id")
     assert by.loc[row["standard_id"], "status"] == "Approved" and by.loc[row["standard_id"], "approved_by"] == "Plant manager"
-    assert by.loc["STD-01", "status"] == "Superseded"                    # the old RDC-1 setup standard, kept with its date
+    assert by.loc["STD-01", "status"] == "Retired"                    # the old RDC-1 setup standard, kept with its date
     assert ts.set_index("study_id").loc["TS-B02", "status"] == "Approved"
     st2, _, _ = sw.sync_standards(stds, box.time_studies, {7: ("Rejected", "Plant manager", None)}, box.settings.as_of_date)
     assert st2.set_index("standard_id").loc[row["standard_id"], "status"] == "Rejected"
