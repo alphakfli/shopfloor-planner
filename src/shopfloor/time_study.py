@@ -6,7 +6,9 @@ For each work element of a routing step:
 * normal time    = observed time x rating / 100 (100% = normal pace, 110% = faster than normal);
 * standard time  = normal time x (1 + allowance % / 100);
 * sample size    = cycles needed for +/-5% accuracy at 95% confidence, n = (1.96 s / (0.05 x mean))^2, with s the
-  sample standard deviation of the valid cycles.
+  sample standard deviation of the valid cycles. At least 10 cycles are timed per element (abnormal ones included).
+
+Results carry full precision; screens and documents round them.
 
 The standard time of a routing step is the sum of its elements' standard times. Functions here take plain numbers and
 data frames, so they do not depend on how a routing step is keyed.
@@ -24,6 +26,8 @@ DEFAULT_ALLOWANCES = {"personal": 5.0, "fatigue": 4.0, "delay": 3.0}
 MIN_CYCLES = 10
 Z_95 = 1.96
 ACCURACY = 0.05
+SOURCES = ("stopwatch", "typed", "pasted")
+ABNORMAL_REASONS = ("dropped part", "machine stop", "material shortage", "other")
 
 
 def default_allowance_pct() -> float:
@@ -37,6 +41,28 @@ def required_cycles(cycles: list[float] | pd.Series, z: float = Z_95, accuracy: 
         return MIN_CYCLES
     n = (z * s.std(ddof=1) / (accuracy * s.mean())) ** 2
     return max(1, math.ceil(round(n, 9)))
+
+
+def more_cycles(valid: int, timed: int, needed: int) -> int:
+    """Cycles still to time: enough valid ones for the accuracy, and at least 10 timed in all."""
+    return max(int(needed) - int(valid), MIN_CYCLES - int(timed), 0)
+
+
+def parse_map(text: str) -> dict[str, float]:
+    """Per-element numbers kept in one text field, such as "E2=95; E3=105"."""
+    out: dict[str, float] = {}
+    for part in str(text or "").split(";"):
+        if "=" in part:
+            k, v = part.split("=", 1)
+            try:
+                out[k.strip()] = float(v)
+            except ValueError:
+                continue
+    return out
+
+
+def format_map(values: dict[str, float]) -> str:
+    return "; ".join(f"{k}={float(v):.10g}" for k, v in values.items())
 
 
 @dataclass
@@ -54,8 +80,12 @@ class ElementResult:
     abnormal: list[tuple[int, float, str]] = field(default_factory=list)   # (cycle_no, seconds, reason)
 
     @property
+    def cycles_more(self) -> int:
+        return more_cycles(self.cycles_valid, self.cycles_valid + self.cycles_abnormal, self.cycles_needed)
+
+    @property
     def enough_cycles(self) -> bool:
-        return self.cycles_valid >= max(MIN_CYCLES, self.cycles_needed)
+        return self.cycles_more == 0
 
 
 def element_standard(element_id: str, obs: pd.DataFrame, rating_pct: float = 100.0,
@@ -93,12 +123,12 @@ def study_summary(observations: pd.DataFrame, ratings: dict[str, float] | None =
     for eid, g in observations.groupby("element_id", sort=False):
         r = element_standard(str(eid), g, (ratings or {}).get(str(eid), 100.0), allowance_pct)
         rows.append(dict(element_id=r.element_id, cycles_valid=r.cycles_valid, cycles_abnormal=r.cycles_abnormal,
-                         observed_sec=round(r.observed_sec, 2), rating_pct=r.rating_pct, normal_sec=round(r.normal_sec, 2),
-                         allowance_pct=r.allowance_pct, standard_sec=round(r.standard_sec, 2), cv_pct=round(r.cv_pct, 1),
-                         cycles_needed=r.cycles_needed, enough_cycles=r.enough_cycles))
+                         observed_sec=r.observed_sec, rating_pct=r.rating_pct, normal_sec=r.normal_sec,
+                         allowance_pct=r.allowance_pct, standard_sec=r.standard_sec, cv_pct=r.cv_pct,
+                         cycles_needed=r.cycles_needed, cycles_more=r.cycles_more, enough_cycles=r.enough_cycles))
     return pd.DataFrame(rows, columns=["element_id", "cycles_valid", "cycles_abnormal", "observed_sec", "rating_pct",
                                        "normal_sec", "allowance_pct", "standard_sec", "cv_pct", "cycles_needed",
-                                       "enough_cycles"])
+                                       "cycles_more", "enough_cycles"])
 
 
 def abnormal_cycles(observations: pd.DataFrame) -> pd.DataFrame:

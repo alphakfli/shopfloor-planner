@@ -151,7 +151,7 @@ def run_shop_ops(data: Dataset, s: Settings) -> ShopOpsResult:
         fpy_today = float(qt["passed"].sum() / qt["inspected"].sum() * 100.0) if len(qt) and qt["inspected"].sum() > 0 else fpy_10d
     else:
         q_sum = pd.DataFrame()
-        open_capas = pd.DataFrame()
+        open_capas = qe.copy()   # keep the columns: the Downtime & scrap page picks them by name
         fpy_10d = 100.0
         fpy_today = 100.0
 

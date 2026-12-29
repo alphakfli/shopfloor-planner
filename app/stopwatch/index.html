@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stopwatch</title>
+<style>
+  :root { --navy:#1F3A5F; --ink:#16212B; --ink2:#5B6770; --line:#CBD2D9; --green:#1E8449; --amber:#8A5A0B; --red:#C53030; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:2px; font-family:"Source Sans Pro","Source Sans 3",system-ui,sans-serif; color:var(--ink); font-size:16px; }
+  h3 { font-size:.95rem; margin:0 0 6px; color:var(--ink2); font-weight:600; }
+  #elements { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; max-height:220px; overflow-y:auto; }
+  button { font:inherit; color:var(--ink); background:#fff; border:1px solid var(--line); border-radius:8px; cursor:pointer;
+           touch-action:manipulation; -webkit-user-select:none; user-select:none; }
+  button:disabled { opacity:.4; cursor:default; }
+  button:focus-visible, select:focus-visible { outline:3px solid #2B6CB0; outline-offset:2px; }
+  .el { min-height:48px; padding:6px 14px; text-align:left; }
+  .el[aria-pressed=true] { background:var(--navy); border-color:var(--navy); color:#fff; opacity:1; }
+  .el small { display:block; opacity:.85; }
+  #clock { font-size:clamp(3rem,13vw,5.5rem); font-weight:700; text-align:center; font-variant-numeric:tabular-nums; line-height:1.1; }
+  #state { text-align:center; color:var(--ink2); margin-bottom:10px; min-height:2.8em; }
+  #buttons { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:12px; }
+  #buttons button { min-height:88px; font-size:1.5rem; font-weight:700; }
+  #start:not(:disabled) { background:var(--green); border-color:var(--green); color:#fff; }
+  #lap:not(:disabled) { background:var(--navy); border-color:var(--navy); color:#fff; }
+  #stop:not(:disabled) { background:var(--red); border-color:var(--red); color:#fff; }
+  #stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:12px; }
+  #stats div { background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px 12px; }
+  #stats b { display:block; font-size:1.6rem; font-variant-numeric:tabular-nums; }
+  #stats .more b { color:var(--amber); } #stats .ok b { color:var(--green); }
+  #laps { max-height:280px; overflow-y:auto; }
+  .lap { display:flex; align-items:center; gap:10px; padding:6px 4px; border-bottom:1px solid var(--line); }
+  .lap .n { width:4.5em; color:var(--ink2); } .lap .s { width:5.5em; font-weight:600; font-variant-numeric:tabular-nums; }
+  .lap.bad .s { text-decoration:line-through; color:var(--red); }
+  .lap select { font:inherit; min-height:44px; flex:1; max-width:260px; border:1px solid var(--line); border-radius:8px; background:#fff; padding:0 8px; }
+  .note { border:1px solid var(--line); border-radius:8px; background:#fff; padding:8px 12px; margin-bottom:10px; }
+  .note.bad { border-color:var(--red); } .note button { min-height:44px; padding:0 12px; margin-left:8px; }
+  @media (max-width:520px) { #buttons { grid-template-columns:repeat(2,1fr); } }
+</style>
+</head>
+<body>
+<h3>Element to time</h3>
+<div id="elements" role="group" aria-label="Element to time"></div>
+<div id="clock" role="timer" aria-live="off">0.00</div>
+<div id="state" aria-live="polite"></div>
+<div id="buttons">
+  <button id="start">Start</button><button id="lap">Lap</button><button id="undo">Undo</button><button id="stop">Stop</button>
+</div>
+<div id="stats"></div>
+<div id="notes" aria-live="polite"></div>
+<div id="laps"></div>
+<script src="core.js"></script>
+<script>
+"use strict";
+const C = window.StopwatchCore, $ = (id) => document.getElementById(id);
+const post = (type, data) => window.parent.postMessage({ isStreamlitMessage: true, type, ...data }, "*");
+// Steady within a page (a clock correction cannot bend a cycle) and still comparable after a refresh
+const now = () => performance.timeOrigin + performance.now();
+let args = null, key = "", state = C.empty(), element = "", timer = 0, sent = "";
+
+function load() {
+  try { return { ...C.empty(), ...JSON.parse(localStorage.getItem(key) || "{}") }; } catch (e) { return C.empty(); }
+}
+function set(next) {
+  state = next;
+  try { localStorage.setItem(key, JSON.stringify(state)); } catch (e) { /* private mode: the run still works on this page */ }
+  draw();
+}
+function send() {   // everything not yet confirmed by the app; sending twice is safe, a lap is known by its time stamp
+  const ids = state.pending.map((p) => p.run_id).join();
+  if (!ids || ids === sent) return;
+  sent = ids;
+  post("streamlit:setComponentValue", { value: { batch: state.pending }, dataType: "json" });
+}
+function node(tag, text, cls) {
+  const n = document.createElement(tag);
+  if (text !== undefined) n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+}
+function tick() {
+  const r = state.run;
+  $("clock").textContent = r ? ((now() - r.marks[r.marks.length - 1]) / 1000).toFixed(2) : "0.00";
+}
+function draw() {
+  if (!args) return;
+  const r = state.run, laps = C.laps(r);
+  if (r) element = r.element;
+  if (!args.elements.some((e) => e.id === element)) element = args.elements.length ? args.elements[0].id : "";
+  const unsaved = state.pending.filter((p) => p.element === element).flatMap((p) => p.laps);
+  $("elements").replaceChildren(...args.elements.map((e) => {
+    const b = node("button", e.id + " " + e.description, "el");
+    const s = C.stats(e, state.pending.filter((p) => p.element === e.id).flatMap((p) => p.laps));
+    b.append(node("small", s.timed + " cycles" + (s.more ? ", " + s.more + " more needed" : ", enough")));
+    b.setAttribute("aria-pressed", e.id === element);
+    b.disabled = !!r;
+    b.onclick = () => { element = e.id; draw(); };
+    return b;
+  }));
+  $("start").disabled = !!r || !element;
+  $("lap").disabled = $("stop").disabled = !r;
+  $("undo").disabled = !laps.length;
+  $("state").textContent = r ? "Timing " + r.element + ", cycle " + (laps.length + 1) + " of this run"
+    : "Press Start at the beginning of a cycle, then Lap at the end of each one. Stop saves the laps; the unfinished cycle is dropped.";
+  const saved = args.elements.find((e) => e.id === element) || { valid: [], abnormal: 0 };
+  const s = C.stats(saved, [...unsaved, ...laps]);
+  const stat = (label, value, cls) => { const d = node("div", label, cls); d.append(node("b", value)); return d; };
+  $("stats").replaceChildren(
+    stat("Cycles taken", s.timed + (s.timed !== s.valid ? " (" + (s.timed - s.valid) + " left out)" : "")),
+    stat("Average", s.valid ? s.average.toFixed(2) + " s" : "–"),
+    stat("More cycles needed", s.more ? String(s.more) : "0, enough", s.more ? "more" : "ok"));
+  $("notes").replaceChildren(...state.pending.map((p) => {
+    const why = (args.rejected || {})[p.run_id];
+    const n = node("div", why ? "Not saved: " + why : "Saving " + p.laps.length + " cycle(s) of " + p.element + "…", why ? "note bad" : "note");
+    if (why) {
+      const b = node("button", "Discard these " + p.laps.length + " laps");
+      b.onclick = () => set(C.discard(state, p.run_id));
+      n.append(b);
+    }
+    return n;
+  }));
+  $("laps").replaceChildren(...laps.map((l, i) => {
+    const row = node("div", undefined, l.reason ? "lap bad" : "lap");
+    const pick = node("select");
+    pick.setAttribute("aria-label", "Cycle " + (i + 1) + ": valid or abnormal");
+    [["", "Valid cycle"], ...args.reasons.map((x) => [x, "Abnormal: " + x])].forEach(([v, t]) => {
+      const o = node("option", t); o.value = v; pick.append(o);
+    });
+    pick.value = l.reason;
+    pick.onchange = () => set(C.flag(state, i, pick.value));
+    row.append(node("span", "Lap " + (i + 1), "n"), node("span", l.seconds.toFixed(2) + " s", "s"), pick);
+    return row;
+  }).reverse());
+  clearInterval(timer);
+  if (r) timer = setInterval(tick, 50);
+  tick();
+  post("streamlit:setFrameHeight", { height: document.body.scrollHeight + 8 });
+}
+$("start").onclick = () => set(C.start(state, now(), args.study, element));
+$("lap").onclick = () => set(C.lap(state, now()));
+$("undo").onclick = () => set(C.undo(state));
+$("stop").onclick = () => { set(C.stop(state)); send(); };
+window.addEventListener("resize", () => draw());
+window.addEventListener("message", (e) => {
+  if (e.source !== window.parent || !e.data || e.data.type !== "streamlit:render") return;
+  args = e.data.args;
+  if (key !== "sfp-stopwatch:" + args.context) { key = "sfp-stopwatch:" + args.context; state = load(); }
+  set(C.acknowledge(state, args.saved || []));
+  send();
+});
+post("streamlit:componentReady", { apiVersion: 1 });
+</script>
+</body>
+</html>

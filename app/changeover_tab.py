@@ -52,7 +52,7 @@ def _add_to_draft(actions: list[dict], label: str) -> None:
 def render(*, data, scen, active: list[dict], frozen_ops, lock_fz: bool, cur: str) -> None:
     if data.sku_specs.empty or data.changeover_matrix.empty:
         st.info("Changeovers needs SKU specs and a changeover matrix (tables sku_specs and changeover_matrix), as in the "
-                "Cedarline Box Co. sample. Pick it under Sample company in the sidebar.")
+                "Cedarline Box Co. sample. Pick it under Plant in the top bar.")
         return
     s = data.settings
     fz = frozen_ops if lock_fz else None
