@@ -31,6 +31,15 @@ def _open(page: str, sample: str = SAMPLES[0], **state) -> AppTest:
         at.session_state[k] = v
     at.session_state[nav.GOTO] = page
     at.run()
+    return _stay(at, page)
+
+
+def _stay(at: AppTest, page: str) -> AppTest:
+    """Keep the test on this page for its next click, as a browser does. The Streamlit that Python 3.10 gets (1.65) sends a
+    test back to Home after a page switch, and AppTest.switch_page() only knows pages that are files."""
+    url = next(p.url for p in nav.PAGES if p.key == page)
+    if page != "home":
+        at._page_hash = next(h for h, info in at._registered_pages.items() if info.get("url_pathname") == url)
     return at
 
 
@@ -98,7 +107,7 @@ def test_home_money_card_and_variance_drill_down():
     assert not at.exception
     assert at.title[0].value == "Variance analysis"
     assert at.selectbox(key="pnl_var").value == "Labour efficiency"
-    at.button(key="pnl_go_0").click().run()
+    _stay(at, "variance").button(key="pnl_go_0").click().run()
     assert not at.exception
     assert at.title[0].value == "Labour standards"
     assert at.selectbox(key="kz_lab_wc").value == "FFG-2"
