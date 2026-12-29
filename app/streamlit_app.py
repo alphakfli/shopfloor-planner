@@ -591,7 +591,7 @@ def page_capacity() -> None:
 
 def page_levers() -> None:
     """Levers & scenarios: set the what-if levers (every page plans with them) and compare the seven strategies."""
-    st.caption("The levers below re-plan every page. Start from a preset, then fine-tune; the scenario name in the sidebar "
+    st.caption("The levers below re-plan every page. Start from a preset, then fine-tune; the scenario name in the top bar "
                "says what is switched on.")
     with st.container(border=True):
         lc1, lc2, lc3 = st.columns(3)
@@ -724,7 +724,7 @@ def page_workbench() -> None:
 def page_schedule() -> None:
     """The schedule: Gantt by order or work centre, the release gate per order, pins and overrides."""
     _beyond_horizon_banner()
-    st.caption(f"Operations between {G_START:%d %b} and {G_END:%d %b %Y} (the sidebar date range).")
+    st.caption(f"Operations between {G_START:%d %b} and {G_END:%d %b %Y} (the top bar date range).")
     g_ctrl1, g_ctrl2 = st.columns([1.2, 2.0])
     g_mode = g_ctrl1.radio("Group the Gantt by", ["Order", "Work centre"], horizontal=True)
     fam_filter = g_ctrl2.multiselect(

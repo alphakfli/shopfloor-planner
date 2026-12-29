@@ -106,7 +106,7 @@ def _not_ready(d) -> bool:
     if d.budget.empty or (d.actual_costs.empty and d.labour_log.empty):
         st.info("Plant P&L needs a budget (table budget) and month-end figures (table actual_costs, or the labour log and "
                 "shipped order lines for the months they cover), plus cost rates and selling prices. The two sample "
-                "companies have 12 months of fictional figures: pick one under Sample company in the sidebar.")
+                "companies have 12 months of fictional figures: pick one under Plant in the top bar.")
         return True
     return False
 
@@ -257,7 +257,7 @@ def _variance(pp: pl.PlantPnL, cur: str, shifts: list[str]) -> None:
         b = pp.variance_by(m, var, dim)
         if dim == "shift" and shifts:
             b = b[b["shift"].isin(shifts)]
-            st.caption(f"Shifts: {', '.join(shifts)} (sidebar filter).")
+            st.caption(f"Shifts: {', '.join(shifts)} (top bar filter).")
         if "labour_hours" in b.columns:
             b = b[b["labour_hours"] > 0]
         b = b.sort_values("amount")
